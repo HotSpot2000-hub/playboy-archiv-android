@@ -1,7 +1,7 @@
 # Playboy Archiv -- Projektstatus
 
-Stand: 2026-10-25
-Referenz-Commit: `12f6fe85512780c6c1ea43ab21367ff5a105b000`
+Stand: 2026-12-30
+Referenz-Commit: `40a5c956c1c6ce644a6ba4ff8bc0174d9d847c3f`
 
 > Verbindliche Übergabedatei. Vor neuer Arbeit `AGENTS.md` vollständig lesen und prüfen, ob `main` seit dem Referenz-Commit weitergelaufen ist.
 
@@ -14,7 +14,54 @@ Referenz-Commit: `12f6fe85512780c6c1ea43ab21367ff5a105b000`
 - Android-APK immer als UPDATE installieren, niemals deinstallieren.
 - Vor Gerätetests fachliches Ziel, Änderung, sichtbare Stelle und Erfolgskriterium erklären.
 
-## Aktueller Stand: Build 609 bestätigt; Shootinggruppe und freie Abschnitte vorbereitet
+## Aktueller Stand: gesamte Foto-/Video-/3D-Maßermittlung beendet; Rückbau vorbereitet
+
+**Verbindliche Benutzerentscheidung vom 30.12.2026:** Zurück zum lebendigen Archiv. Sowohl der 3D-Versuch als AUCH die frühere Maßermittlung anhand von Fotos und Videos sollen aus der App verschwinden, weil beide Ansätze nicht zum Ziel führten. Keine neuen Modell-/Tahlia-/Tiffany-Versuche oder Messpipelines ohne neuen ausdrücklichen Auftrag. Die erste Lieferung Archiv-ohne-3D.zip ist dadurch ÜBERHOLT und wird durch **Archiv-ohne-Massermittlung.zip** ersetzt. Noch keine Entfernung auf GitHub gebaut oder am S25 bestätigt.
+
+### Ausgangsbasis und Arbeitsweg
+
+Main am 30.12. frisch über GitHub geprüft: 40a5c956c1c6ce644a6ba4ff8bc0174d9d847c3f. Alle wiederhergestellten Textdateien gegen Git-Blob-SHA-1 geprüft. Seit vorheriger Referenz 12f6fe8 zwei Upload-Commits mit genau vier Dateien (STATUS.md, Mehrfoto-UI, Mehrfoto-Kern, index.html), Diff geprüft. Letzter im Gespräch verifizierter vollständiger APK-Build: 611 / Lauf 40235716669. Nicht aus dessen Erfolg auf den neuen Rückbau schließen. Benutzer lädt vollständige Ersatzdateien weiterhin selbst hoch.
+
+### Fünf vollständige Ersatzdateien – jetzt einschließlich ursprünglicher 2D-Auswertung
+
+1. **www/index.html:** Technik-/Einfoto-/Mehrfoto-3D-Tests vollständig aus Einstellungen, Fotovollbild und Shootingdetails entfernt; zugehörige CSS, Rechen-/Darstellungsblöcke, externe Skripte und Back-/Pause-Hooks entfernt. Zusätzlich 53 Funktionen der ursprünglichen Foto-/Video-Maßanalyse entfernt: Posenerkennung, Ganzkörper-/Perspektivenprüfung, Vergleichsgeometrie, Kontur-/Umfangsschätzung, Fotoquellenwahl/-bewertung, shootingweise Quellenbilanz, Video-Grob-/Feinscan, Videoframe-Bewertung und Messrollen/-linien. Zugehörige Shooting-Panels, Aktionen und CSS entfernt. Keine neue Analyse oder Messgruppenbildung.
+2. **native/ArchiveDirectoryPlugin.java:** analyzePose und sämtliche Pose-/Segmentierungs-/Kontur-/Rohmasken-Helfer samt ML-Kit-/Bitmap-Imports entfernt. Nur Archivpfadauflösung (resolvePath/findChild) und normaler Video-Vollbildmodus (setVideoImmersive) bleiben. Diese drei vorhandenen Methoden bleiben im Inhalt unverändert. MainActivity.java nicht geändert.
+3. **.github/workflows/android-debug-apk.yml:** ONNX UND ML-Kit-Pose/Selfie-Abhängigkeiten entfernt; keine Python/Torch/ONNX-Modellerzeugung, 3D-Berichte, native Body3D-Kopie/-Registrierung oder ONNX-Initialisierer-Patches mehr. Normaler Archiv-APK-Build mit identischer App-Identität, Icon, permanentem Schlüssel, Signaturprüfung und Artefaktname bleibt. Neuer APK-Guard weist auch alte Pose-/Segmentierungs-Klassen sowie Foto-/Videoanalyse-Einstiege ab.
+4. **.github/workflows/body-3d-preflight.yml:** stillgelegter Workflow (nur manueller Trigger, Job immer false), keine Modelle/Downloads/Rechenläufe. Alte GitHub-Historie bleibt, nicht Teil des APK-Builds.
+5. **STATUS.md:** diese Entscheidung und vollständiger Rückbau statt weiterer Messforschung.
+
+### Normale Archivfunktionen und Daten erhalten
+
+Die drei normalen Galerie-Funktionen openGalleryDetail, openShootingGalleryDetail und openManagementPhotoGrid lagen mitten zwischen Analysefunktionen und wurden ausdrücklich BEWAHRT. Ebenso vollständige Foto-/Diashow-/Galerie-Download-/Video-Funktionen, Verwaltungszuordnungen, Modelprofile, Research, Cover/Videovorschau, manuelle Maßfelder und deren vorhandene Einheitenformatierung. Die MP4-Strukturanalyse ist eine Wiedergabe-/Dateidiagnose, KEINE Körpermaßanalyse, und bleibt erhalten.
+
+Kein Schemawechsel, keine neue Migration, keine automatische Löschung im Benutzerarchiv und kein Datenbank-Reset. Eingetragene Maß-/Höhen-/Gewichtsangaben und alle Originalfotos/-videos bleiben erhalten. Frühere Analysemetadaten können zum Datenerhalt unsichtbar in alten Datensätzen/Backups stehen; sie werden nicht mehr angezeigt, ausgewertet oder aktualisiert. Diese bewusste Datenbewahrung nicht mit verbleibender Analysefunktion verwechseln und ohne weiteren Auftrag keine persönlichen Datenfelder bereinigen.
+
+Alte separate 3D-Quellendateien dürfen noch im GitHub-Quellbestand/Verlauf stehen. Ein gezielter neuer Build-Schritt entfernt ausschließlich aus dem wegwerfbaren CI-Checkout www/body3d-multiview*.js, native/Body3DPlugin.java, body3d_multiview_probe.py und die generierten body3d-Verzeichnisse. Deshalb keine zusätzlichen sechs manuellen Löschschritte am Handy nötig; Altdateien werden weder geladen, kompiliert noch in die APK übernommen. Eine spätere reine Quellbestandsbereinigung ist optional. Der frühere 2D-Code ist hingegen direkt aus der aktiven HTML-/Bridge-Datei entfernt.
+
+### Tatsächlich durchgeführte Prüfungen und Grenzen
+
+- Beide verbleibenden Inline-JavaScript-Blöcke mit Node syntaxgeprüft, keine Aufrufreste der 53 entfernten Analysefunktionen oder der 3D-Oberflächen. Workflow-YAML und eingebettete Python-Blöcke geparst/kompiliert; Preflight hat keinen aktiven Rechenjob.
+- Vollständige HTML-App in DOM-Simulation mit fake IndexedDB und synthetischem Archiv gebootet. Einstellungen, Shooting mit vier Fotos/einem Video, normale Galerie und Shooting-Fotoraster, Bildvollbild/Zurück und Video-Öffnen/Schließen getestet. Analysepanels und zugehörige Globals fehlen. Alle Test-Modelmaße und Shooting-/Medienmetadaten vor/nach unverändert, auch alte Analysefelder. Kein tatsächliches Benutzerarchiv verwendet. JSDOM hat dieselbe bereits im Ausgangsstand bestehende CSS-Parsergrenze; daher KEINE echte mobile Layoutprüfung behaupten.
+- CI-Bereinigung im isolierten Verzeichnis: nur exakt benannte Altdateien gelöscht, Archiv-/Bridge-/Icon-/HTML-Testdateien erhalten. Kein Installationsschritt für ONNX oder ML Kit. Signierung/Icon/Artefaktschritte gegenüber main unverändert; package.json, capacitor.config.json und MainActivity.java bytegleich.
+- APK-Guard mit konstruierten ZIP-Testcontainern: sauberen Container akzeptiert, neun alte Modell-/Skript-/Native-/ONNX-/ML-Kit-/UI-Varianten abgewiesen. Das ist KEIN vollständiger Android-APK-/Gradle-/Signaturtest. Kein vollständiger Android-Build oder echter S25-Test lokal. Der neue endgültige GitHub-Build muss vor Installation geprüft werden.
+
+### Lieferung und nächster Schritt
+
+Nur neues Paket **Archiv-ohne-Massermittlung.zip** verwenden, nicht das vorangehende Archiv-ohne-3D.zip. Es enthält fünf flache vollständige Ersatzdateien und Anleitung.txt (Anleitung nicht hochladen):
+1. index.html → www.
+2. ArchiveDirectoryPlugin.java → native.
+3. STATUS.md → Hauptverzeichnis.
+4. ZULETZT beide Workflowdateien android-debug-apk.yml UND body-3d-preflight.yml gemeinsam → **.github/workflows** (mit führendem Punkt, NICHT der alte Ordner github/workflows).
+
+Zwischenbuilds nicht installieren. Nach „Hochgeladen“ alle fünf Dateien gegen DIESE Lieferung und finalen vollständigen erfolgreichen Build prüfen; genaue neue APK-Nummer nennen. APK ausschließlich als UPDATE installieren, App nicht deinstallieren und Speicher nicht zurücksetzen. Danach kurzer Handytest: normale Einstellungen, Galerien/Fotos/Diashow/Video und Shootingdetails; weder 3D-Tests noch Körperangaben-prüfen-/Quellen-/Messfoto-/Videoframe-Auswertung sichtbar; vorhandene Archivdaten und eingetragene Maße erhalten. Anschließend wieder Archivpflege und Präsentation, keine Maßforschung.
+
+---
+
+## Abgeschlossene Historie: Maßermittlungsversuche, nicht fortsetzen
+
+Alle folgenden Fortsetzungspläne zur Maßermittlung aus Fotos, Videos oder 3D-Modellen sind durch die Entscheidung oben aufgehoben.
+
+## Historischer Stand: Build 609 bestätigt; Shootinggruppe und freie Abschnitte vorbereitet
 
 main frisch abgerufen: 12f6fe85512780c6c1ea43ab21367ff5a105b000. Seit Referenz 30b1b75 nur vier gelieferte Auswahlkorrektur-Dateien hochgeladen, Diff und Bytes geprüft. Build 609 / Lauf 40222962423 vollständig erfolgreich einschließlich Signierung/Assets/Telemetriesperre. Benutzer hat 609 getestet: acht statt fünf Fotos technisch zugänglich, davon viele aus seiner Sicht nicht hilfreich. Der bisherige Ganzrumpffilter bleibt für seine Ziele zu eng.
 
