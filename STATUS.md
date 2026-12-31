@@ -1,6 +1,68 @@
 # Playboy Archiv -- Projektstatus
 
 Stand: 2026-12-31
+Referenz-Commit: `3142672efc094d1ce1438665754ddb72090d3bac`
+
+> Verbindliche Übergabedatei. Vor neuer Arbeit `AGENTS.md` lesen, Referenz mit `main` vergleichen und aktuelle Dateien abrufen. Vollständige Ersatzdateien liefern; Benutzer lädt selbst hoch. Nicht direkt pushen. APK ausschließlich als Update installieren, niemals deinstallieren.
+
+## Bestätigter Ausgangsstand: Quellenverwaltung in Build 617
+
+Beide Dateien der ersten Quellenlieferung wurden auf main geprüft: www/index.html Git-Blob fc4620c9746768e9a59bec952bc7088eee6fa6e4, STATUS.md 333656cb486768678d5f910d6adc109bbb409e76. Seit Referenz 344ef2c nur diese zwei Dateien in zwei Upload-Commits verändert. Vollständiger Build **617**, Lauf **52979548145**, einschließlich Signierung und APK-Prüfung erfolgreich; Artefakt **Playboy-Archiv-Build-617**. Benutzer hat installiert und Quellenfunktion am Handy bestätigt. Screenshot zeigt grüne Belege bei Breann McGregor.
+
+Das lebendige Archiv bleibt das Ziel. Der bestätigte Rückbau der automatischen Foto-/Video-/3D-Körpermaßermittlung bleibt unverändert. Keine erneute Maßanalyse. Manuelle Profilwerte, Medien und Archivfunktionen bleiben erhalten.
+
+## Neue Korrektur vorbereitet: Herkunftskreis und Fundstellen pro Angabe
+
+Zwei konkrete Benutzerwünsche:
+1. Quellenmarkierung zur Herkunft zusammengefasst hinter dem Land statt zwischen Stadt, Region und Land.
+2. Seitenzahl gehört zur einzelnen Quellenzuordnung, weil dieselbe Ausgabe unterschiedliche Angaben auf unterschiedlichen Seiten und zu verschiedenen Models enthalten kann.
+
+### Umsetzung in www/index.html
+
+- Herkunft bleibt als vollständiger Text „Stadt, Region, Land“ erhalten. Ein einziger gemeinsamer Quellenkreis folgt am Ende. Er ist grün, wenn alle dort verknüpften Quellen gesichert sind; bei mindestens einer ungesicherten Quelle gelb. Ohne gültigen Beleg kein Kreis. Die Einzelzuordnungen zu Stadt/Region/Land bleiben erhalten, sodass keine bisherige Teilbelegung verloren geht oder eine gesicherte Quelle stillschweigend unbelegte Felder bestätigt.
+- Antippen zeigt, welche Herkunftsangaben belegt sind, mit jeweiliger Quelle, Status und eigener Fundstelle. Andere Profilkreise zeigen ebenfalls die Fundstelle der zugehörigen Angabe.
+- Unter jeder ausgewählten Profilquelle ein eigenes Feld **„Fundstelle / Seite für diese Angabe“**. Es gehört zu dieser Zuordnung, nicht zum zentralen Quellendatensatz. Auch das vorhandene Profilevidenzformular hat dieses Feld. Seitenbereiche, Tabellenbezeichnungen oder Videostellen können als Text eingetragen werden.
+- Zentrale Quelle enthält Bezeichnung/Ausgabe, optionale allgemeine Quellenangaben (z. B. Verlag, Ausgabenkennung oder Quellen-URL) und gemeinsamen Prüfstatus. Der Editor erklärt, dass die Seitenzahl bei der jeweiligen Angabe eingetragen wird. Eine neue Zuordnung derselben Quelle beginnt mit leerer Fundstelle, unabhängig von anderen Feldern/Models.
+- Wechsel auf eine andere Quelle entfernt die bisherige Fundstelle dieser Zuordnung. Änderung des belegten Werts hebt die alte Zuordnung samt Fundstelle wie bisher auf. Änderungen an Quellenstatus oder allgemeinen Quellenangaben verändern keine Seitenzahlen anderer Verknüpfungen. Abbrechen verwirft auch Seitenänderungen.
+
+### Bestehende Quellen und Datenerhalt
+
+Die vorherige Quellenfassung hatte `source.details` als gemischtes Feld „Fundstelle / weitere Angaben“. Dieser Inhalt kann Seitenzahl, aber auch zusätzliche Hinweise enthalten. Er wird daher OHNE Textraten vollständig in die Fundstellen der bereits damit verknüpften Modellfelder bzw. Profilevidenzen übernommen. Bereits vorhandene lokale Fundstellen werden dabei erhalten; der bisherige gemeinsame Text wird gegebenenfalls angehängt. Eine Versionsmarkierung macht die Umstellung idempotent. Quellen-IDs, Prüfstatus, tatsächliche Profilwerte und alte Evidenztexte bleiben erhalten.
+
+Der bisherige Originaltext bleibt zusätzlich unsichtbar als `source.legacyDetails` für Datenerhalt verfügbar, auch wenn eine alte Quelle noch gar nicht verknüpft war. Neue Zuordnungen erben diesen Alttext NICHT. Allgemeine neue Quellenangaben stehen in `source.notes`; `source.citationVersion=2` kennzeichnet die umgestellte Struktur. Keine automatische Zusammenlegung ähnlich benannter Altquellen, keine automatische Seitenzahlerkennung oder Aufteilung gemischter Alttexte.
+
+Zuordnungen: `model.profileSources[field].location`; Profilevidenzen: `evidence.sourceLocation`. Diese optionalen Felder laufen unverändert durch bestehendes IndexedDB-System und vollständige State-Exporte. Alte und neue Archivimporte werden berücksichtigt. Kein Schema-/Storewechsel, keine neue Datenbank, kein Reset und keine Medienänderung. Erst „Profil speichern“ bzw. „Evidenz speichern“ persistiert die Entwürfe. Der gemeinsame Quellenprüfstatus gilt weiter modellübergreifend.
+
+Nur **www/index.html** funktional geändert, gezielt innerhalb der Quellenhelfer und des Evidenzspeicherns. **STATUS.md** aktualisiert. Keine Änderung an nativen Dateien, Workflows, Signierung oder anderen Archivfunktionen.
+
+### Verifikation und Grenzen
+
+- Beide Inline-JavaScript-Blöcke mit Node syntaxgeprüft.
+- Neuer vollständiger DOM-/fake-IndexedDB-Test mit simulierten Quellen aus Build 617: Umstellung alter gemischter Quellenangaben in alle bestehenden Zuordnungen, Erhalt von Status/Werten/Alttext, wiederholte Normalisierung ohne Duplizierung, unbenutzte Altquelle, voneinander unabhängige Fundstellen über mehrere Felder und Models, eigenes Evidenzseitenfeld geprüft.
+- Herkunft: genau ein Kreis nach dem vollständigen Text, auch bei drei Belegen derselben Quelle; gemischte Prüfstatus gelb, nach Sicherung aller verknüpften Quellen grün; Antippen zeigt genaue Feldbelegung und Fundstellen. Kein Kreis zwischen Ortsbestandteilen.
+- Abbrechen, Quellenwechsel, Wertänderung, globale Statusänderung ohne Fundstellenänderung, korrekt maskierte Texte, Neustart mit derselben fake IndexedDB, JSON-Export/-Import und Wiederherstellung eines älteren Backups geprüft.
+- Bisheriger Quellenfunktionstest und Archiv-Rückbautest erneut erfolgreich: Wiederverwendung, Sicherung/Rücknahme, Speicherrückrollen, normale Galerien/Fotos/Videos und manuelle Werte bleiben erhalten; keine Analysefunktionen wieder eingeführt.
+- JSDOM hat weiterhin dieselbe CSS-Parsergrenze wie die Ausgangsbasis. Keine echte mobile Layoutprüfung und kein lokaler vollständiger Android-/Gradle-Build behaupten. Build 617 bestätigt nur den bereits installierten Ausgangsstand. Diese Korrektur ist noch nicht auf GitHub gebaut oder am S25 getestet.
+
+## Lieferung und nächster Schritt
+
+Zwei vollständige Ersatzdateien:
+1. **index.html** → **www**.
+2. **STATUS.md** → **Hauptverzeichnis**, zuletzt.
+
+Nach Benutzerupload beide Git-Blobs gegen die Korrekturlieferung prüfen, aktuellen main erneut abrufen und finalen vollständigen Build inklusive Signierung prüfen. Erst dann genaue neue APK-Nummer nennen. APK ausschließlich als Update installieren. Keine Zwischenbuilds empfehlen.
+
+Handytest: Breann-Profil öffnen → Herkunftskreis muss hinter „USA“ stehen; Antippen zeigt die vorhandene Stadt-/Regions-/Landbelegung. Profileditor öffnen → bisherige Fundstellen müssen bei den zugehörigen Angaben stehen. Dieselbe Quelle bei zwei Werten mit unterschiedlichen Seiten verwenden, Profil speichern, beide Kreise antippen und nach App-Neustart erneut prüfen. Ein anderer Modeldatensatz mit derselben Quelle darf seine eigene Fundstelle behalten. Gemeinsamer Quellenstatus soll weiter für alle gelten.
+
+---
+
+## Historische Übergabe vor der Korrektur
+
+Die folgenden Stände werden zur Nachvollziehbarkeit bewahrt. Frühere gemeinsame Quellenfundstellen und mehrere Herkunftskreise sind durch die oben beschriebene Korrektur ersetzt; alle historischen Maßforschungspläne bleiben verworfen.
+
+# Playboy Archiv -- Projektstatus
+
+Stand: 2026-12-31
 Referenz-Commit: `344ef2c84a158a3e653b6c3e380b40e02fdccbe2`
 
 > Verbindliche Übergabedatei. Vor neuer Arbeit `AGENTS.md` lesen, Referenz mit `main` vergleichen und aktuelle Dateien abrufen. Benutzer lädt vollständige Ersatzdateien selbst hoch. Nicht direkt pushen.
