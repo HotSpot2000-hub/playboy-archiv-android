@@ -1,6 +1,65 @@
 # Playboy Archiv -- Projektstatus
 
 Stand: 2026-12-31
+Referenz-Commit: `92a97f0c61e0949361b13f8ad17e9fc75c93c7eb`
+
+> Verbindliche Übergabedatei. Vor neuer Arbeit `AGENTS.md` lesen, Referenz mit `main` vergleichen und aktuelle Dateien abrufen. Vollständige Ersatzdateien liefern; Benutzer lädt selbst hoch. Nicht direkt pushen. APK ausschließlich als Update installieren, niemals deinstallieren.
+
+## Bestätigter Ausgangsstand: Build 619
+
+Die Herkunfts-/Fundstellenkorrektur ist vollständig auf main angekommen: www/index.html Git-Blob 2ad01a94eb3526296d0481a379953d87dcb83847, STATUS.md 6f69ca2eb6d36259faa2794ba6b2702180c84044. Seit Referenz 3142672 nur diese beiden Dateien in zwei Upload-Commits verändert. Finaler vollständiger Build **619**, Lauf **52984550440**, einschließlich APK-Prüfung und Signierung erfolgreich; Artefakt **Playboy-Archiv-Build-619**. Benutzer hat die Funktion am Handy bestätigt und danach die Bearbeitung bestehender Quellen besprochen. Quellenkorrekturen gelten weiterhin für alle verknüpften Angaben; eigene Fundstellen je Feld/Model bleiben erhalten.
+
+Das lebendige Archiv bleibt das Ziel. Keine automatische Foto-/Video-/3D-Körpermaßermittlung wieder einführen. Manuelle Profilwerte, Medien und Archivfunktionen bleiben erhalten.
+
+## Neue Änderung vorbereitet: Printreihenauswahl und durchsuchbare Quellen
+
+Benutzerwunsch anhand von vier Screenshots: In der Printübersicht eine Reihenauswahl wie in der Verwaltung statt aller Reihen untereinander; Quellen wie Herkunftsangaben über Suchtext und Vorschläge auswählbar machen, damit die wachsende Liste übersichtlich bleibt.
+
+### Printübersicht
+
+- Der aktive Renderer der globalen Printübersicht zeigt nur die gewählte Printreihe mit deren Ausgaben. Antippen des Reihennamens mit Pfeil öffnet die Reihenauswahl im bestehenden Stil der Verwaltung. Auswahl einer anderen Reihe ersetzt die angezeigte Karte, statt weitere Reihen darunter zu zeigen.
+- Die Auswahl wird als reiner UI-Zustand während der Sitzung gehalten (`window.globalPrintSeriesBrowseId`), getrennt von der Verwaltung. Keine Änderung oder Speicherung von Archivobjekten durch einen Reihenwechsel.
+- Bestehende Filterlogik, Sortierung, Coverdarstellung, Bestandskennzeichen und schreibgeschütztes Öffnen der Printausgaben bleiben erhalten. Nur Reihen mit Ausgaben, die durch die vorhandenen Filter kommen, sind auswählbar. Falls die bisherige Reihe nicht mehr passt, wird die erste passende angezeigt; ohne Treffer bleibt der vorhandene Leerhinweis. Keine Änderung an der bisherigen inhaltlichen Filterauswertung.
+
+### Quellen auswählen und bearbeiten
+
+- Sichtbare Suchfelder mit antippbaren Vorschlägen ersetzen die nativen langen Dropdowns bei allen Profilquellen, im vorhandenen Profilevidenzformular und unter „Vorhandene Quelle bearbeiten“.
+- Suche ohne Beachtung der Groß-/Kleinschreibung in Bezeichnung und allgemeinen Quellenangaben; mehrere Suchwörter müssen gemeinsam passen. Maximal acht passende Quellen gleichzeitig, bei mehr Treffern ein Hinweis zum Eingrenzen. Gelb/grün und die Quellenbezeichnung bleiben in den Vorschlägen sichtbar.
+- Antippen eines Vorschlags wählt die bestehende stabile Quellen-ID. „Ohne Quelle“ ist beim Öffnen/bei leerem Suchtext ausdrücklich auswählbar. Neue Quellen werden weiter ausschließlich über „＋ Neu“ erstellt. Suchtext allein erstellt und verändert keine Quelle und keine Zuordnung.
+- Eine abgebrochene Suche, Verlassen des Suchfelds oder Escape stellt die Anzeige der bisherigen Auswahl wieder her. Bisherige Quelle und Fundstelle bleiben dabei erhalten. Erst der bewusste Wechsel der Quelle entfernt wie bisher die alte Fundstelle; erneute Auswahl derselben Quelle erhält sie.
+- Quellenverwaltung öffnet nach Auswahl den Editor der bestehenden Quelle. Änderungen weiter mit „Quelle übernehmen“ vormerken und „Profil speichern“/„Evidenz speichern“ persistieren; Abbrechen unverändert. Gemeinsamer Quellenstatus und individuelle Seitenzahlen bleiben getrennt.
+- Combobox-/Vorschlagsrollen, Beschriftungen, Tastaturbedienung mit Pfeilen/Enter/Escape und begrenzte scrollbare Vorschlagsliste ergänzt. Der bisherige Select bleibt nur unsichtbar als interne ID-Auswahl, damit die vorhandene Zuordnungslogik erhalten bleibt. Keine zusätzliche Quelle oder neue Metadatenstruktur hierfür.
+
+Nur **www/index.html** funktional geändert: aktiver globaler Printrenderer, Quellen-Suchhelfer/Anbindung und zugehörige CSS. **STATUS.md** aktualisiert. Keine Änderung an nativen Dateien, Workflows, Signierung, Archivschema, Datenbank oder Medien.
+
+### Durchgeführte Prüfungen und Grenzen
+
+- Beide Inline-JavaScript-Blöcke mit Node syntaxgeprüft.
+- Neue vollständige DOM-/fake-IndexedDB-Prüfung: genau eine Printreihe sichtbar, Wechsel zwischen zwei Reihen, bestehende Filter/Leerzustand, Auswahl bleibt bei erneutem Rendern gültig, Escape schließt Auswahl, Ausgaben weiterhin schreibgeschützt geöffnet, keine Änderung der Archivobjekte.
+- Quellensuche mit 27 synthetischen Quellen: Namens-/Metadatensuche mit mehreren Wörtern, begrenzte Vorschläge, Trefferhinweis, kein Treffer, Auswahl per Antippen und Tastatur, Escape/Verlassen ohne Zuordnungsänderung, explizite Entfernung, Abbrechen/Speichern, richtige stabile ID und Erhalt/Entfernung individueller Seitenangaben geprüft.
+- Suche auch in Quellenverwaltung und Evidenzformular geprüft; nachträgliche Quellenkorrektur, Neuanlage, Maskierung von HTML-Sonderzeichen und wiederholtes Öffnen ohne doppelte IDs/Handler geprüft.
+- Bestehende Tests für Quellenanlage/-sicherung/-rücknahme/-wiederverwendung, Herkunftskreis, Fundstellen je Feld/Model, Umstellung alter Quellen, IndexedDB-Neustart, Export/-Import, Speicherrückrollen und normale Galerie-/Foto-/Videofunktionen weiterhin erfolgreich. Keine Analysefunktionen wieder eingeführt.
+- JSDOM hat weiterhin dieselbe CSS-Parsergrenze wie die Ausgangsbasis. Kein echter Android-/Handy-Layouttest und kein lokaler vollständiger Gradle-Build. Build 619 bestätigt den Ausgangsstand; diese beiden neuen Oberflächenänderungen sind noch nicht auf GitHub gebaut oder am S25 getestet.
+
+## Lieferung und nächster Schritt
+
+Zwei vollständige Ersatzdateien:
+1. **index.html** → **www**.
+2. **STATUS.md** → **Hauptverzeichnis**, zuletzt.
+
+Nach Benutzerupload beide Git-Blobs gegen die aktuelle Lieferung prüfen, main erneut abrufen und finalen vollständigen Build inklusive Signierung prüfen. Erst dann genaue neue APK-Nummer nennen. APK ausschließlich als Update installieren, keine Zwischenbuilds empfehlen.
+
+Handytest: Übersicht → Print → Reihennamen antippen, zwischen Girlfriends und Voluptuous Vixens wechseln; nur die gewählte Reihe darf angezeigt werden, Ausgabe muss weiter öffnen. Profil bearbeiten → bei Quelle den Namensanfang tippen → passenden Vorschlag antippen → Fundstelle prüfen und Profil speichern. Quelle unter „Quellen verwalten“ ebenfalls über Suchtext auffinden. Eine reine Suche ohne Auswahl darf die vorherige Quelle samt Seitenzahl nicht ändern. Nach App-Neustart gespeicherte Zuordnung prüfen.
+
+---
+
+## Historische Übergabe vor der Such-/Auswahlverbesserung
+
+Die folgenden Stände werden zur Nachvollziehbarkeit bewahrt. Hinweise auf alle Printreihen untereinander oder native Quellen-Dropdowns sind durch die oben beschriebene Änderung ersetzt. Historische Maßforschungspläne bleiben verworfen.
+
+# Playboy Archiv -- Projektstatus
+
+Stand: 2026-12-31
 Referenz-Commit: `3142672efc094d1ce1438665754ddb72090d3bac`
 
 > Verbindliche Übergabedatei. Vor neuer Arbeit `AGENTS.md` lesen, Referenz mit `main` vergleichen und aktuelle Dateien abrufen. Vollständige Ersatzdateien liefern; Benutzer lädt selbst hoch. Nicht direkt pushen. APK ausschließlich als Update installieren, niemals deinstallieren.
