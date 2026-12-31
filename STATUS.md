@@ -1,6 +1,55 @@
 # Playboy Archiv -- Projektstatus
 
 Stand: 2026-12-31
+Referenz-Commit: `b3cbaaba6ef13686b4778e1285f3994887a8bd3d`
+
+> Verbindliche Übergabedatei. Vor neuer Arbeit `AGENTS.md` lesen, Referenz mit `main` vergleichen und aktuelle Dateien abrufen. Vollständige Ersatzdateien liefern; Benutzer lädt selbst hoch. Nicht direkt pushen. APK ausschließlich als Update installieren, niemals deinstallieren.
+
+## Bestätigter Ausgangsstand: Build 621
+
+Printreihenauswahl und durchsuchbare Quellen sind auf main angekommen: www/index.html Git-Blob 4eb98c0ae4115dc72497c69144b860535854cb12, STATUS.md e437bd5c7a17031fe594f1b9fbc6ab4cd5962693. Seit Referenz 92a97f0 nur diese beiden Dateien in zwei Upload-Commits verändert. Finaler vollständiger Build **621**, Lauf **53045733061**, einschließlich APK-Prüfung und Signierung erfolgreich; Artefakt **Playboy-Archiv-Build-621**. Benutzer hat ausdrücklich bestätigt: „Funktioniert beides super.“ Damit sind Reihenauswahl und Quellensuche am S25 bestätigt.
+
+Das lebendige Archiv bleibt das Ziel. Automatische Foto-/Video-/3D-Körpermaßermittlung bleibt entfernt. Manuelle Profilwerte, Medien und Archivfunktionen bleiben erhalten.
+
+## Neue Korrektur vorbereitet: Artikelseiten statt Shootingnummer in Printausgaben
+
+Benutzer zeigt Artikelkarten einer Printausgabe: ohne Shooting steht „Seiten 3–9“, mit Shooting „Nr. 20“. Gewünscht ist die einheitliche Anzeige der Artikelseiten auch bei zugewiesenem Shooting.
+
+Der bisherige Renderer gab eine vorhandene Shootingbezeichnung und eine vorhandene `release.printPages`-Angabe getrennt aus. Es gab darin keine Bedingung, die gespeicherte Seitenzahlen bei Shootingzuordnung grundsätzlich ausblendete. Eine fehlende Seitenangabe ließ jedoch nur die Shootingnummer stehen. Ohne Zugriff auf das persönliche Archiv keine Aussage behaupten, ob im gezeigten zweiten Artikel bereits Seiten gespeichert waren.
+
+### Kleine Änderung in www/index.html
+
+Nur `publicationArticleAreaHtml` angepasst: Die Artikelkarte zeigt unter den Modelnamen einheitlich **„Seiten …“** aus dem Artikel, unabhängig von seiner Shootingzuordnung. Die Shootingbezeichnung wird in dieser Karte nicht mehr ausgegeben. Wenn keine Seiten erfasst sind (auch bei reinem Leertext), erscheint **„Seiten noch nicht erfasst“**. Keine Seitenzahlen aus Shootingnummern oder anderen Daten ableiten.
+
+Shootingzuordnung und Shootingdaten bleiben unverändert erhalten. Vorschau, Modelnamen, Fotografen, Artikeltext, Bearbeiten/Lösen und schreibgeschützte Ansicht bleiben im bestehenden Renderer. Kein Speichercode, Formular, Datenschema, Workflow, native Datei oder Medienbestand geändert. **STATUS.md** im selben Arbeitsgang aktualisiert.
+
+### Verifikation und Grenzen
+
+- Beide Inline-JavaScript-Blöcke mit Node syntaxgeprüft. Nur sechs geänderte Diff-Zeilen in der HTML-Datei.
+- Vollständige App in JSDOM mit fake IndexedDB gebootet. Artikel ohne Shooting und mit Shooting Nr. 20: gespeicherte „Seiten 3–9“ erscheinen in beiden Fällen; Shootingnummer nicht in der Artikelkarte. Vorschau und Bearbeiten weiterhin vorhanden, schreibgeschützte Artikelansicht ohne Bearbeiten geprüft.
+- Vorhandenen Artikel im Editor mit und ohne Shooting geöffnet: Seitenfeld bleibt „3–9“, zugewiesenes Shooting bleibt ausgewählt. Rendering ändert keine gespeicherten Artikel-/Shootingdaten oder Verknüpfungen.
+- Fehlende/leerzeichenhaltige Seiten mit vorhandenem, fehlendem und nicht mehr vorhandenem Shooting ergeben den Hinweis. Seitentext bleibt korrekt HTML-maskiert.
+- JSDOM meldet weiterhin die bekannte CSS-Parsergrenze. Kein echter Handy-Layouttest und kein vollständiger lokaler Android-/Gradle-Build. Build 621 bestätigt die Ausgangsbasis, nicht diese vorbereitete Artikelkorrektur.
+
+## Lieferung und nächster Schritt
+
+Zwei vollständige Ersatzdateien:
+1. **index.html** → **www**.
+2. **STATUS.md** → **Hauptverzeichnis**, zuletzt.
+
+Nach Benutzerupload beide Git-Blobs gegen die aktuelle Lieferung prüfen, main erneut abrufen und finalen vollständigen Build inklusive Signierung prüfen. Erst dann genaue neue APK-Nummer nennen. APK ausschließlich als Update installieren; keine Zwischenbuilds empfehlen.
+
+Handytest: Printausgabe → Artikel mit und ohne Shooting vergleichen. Beide zeigen ihre erfassten Seiten. Falls „Seiten noch nicht erfasst“ erscheint: Artikel bearbeiten → Seiten / Fundstelle eintragen → speichern. Das Shooting muss zugewiesen bleiben; seine Nummer ist keine Ersatz-Seitenangabe.
+
+---
+
+## Historische Übergabe vor der Artikelanzeigekorrektur
+
+Die folgenden Stände werden zur Nachvollziehbarkeit bewahrt. Frühere Shootingnummern in Printartikelkarten sind durch die Seitenanzeige oben ersetzt. Historische Maßforschungspläne bleiben verworfen.
+
+# Playboy Archiv -- Projektstatus
+
+Stand: 2026-12-31
 Referenz-Commit: `92a97f0c61e0949361b13f8ad17e9fc75c93c7eb`
 
 > Verbindliche Übergabedatei. Vor neuer Arbeit `AGENTS.md` lesen, Referenz mit `main` vergleichen und aktuelle Dateien abrufen. Vollständige Ersatzdateien liefern; Benutzer lädt selbst hoch. Nicht direkt pushen. APK ausschließlich als Update installieren, niemals deinstallieren.
