@@ -2012,6 +2012,23 @@ body.archiveFilterOpen .bottom{display:none!important}
  line-height:1;
 }
 .bioLocationText{display:block;min-width:0}
+
+/* Small source indicators, with touch targets and text accessible on tap. */
+.profileSourceBadge{display:inline-flex;vertical-align:middle;align-items:center;justify-content:center;width:28px;height:28px;min-height:28px;padding:0;margin:-4px 0;border:0;border-radius:50%;background:transparent;cursor:pointer;flex:none}
+.profileSourceBadge span{width:9px;height:9px;border-radius:50%;background:#c99000;box-shadow:0 0 0 1px rgba(0,0,0,.12)}
+.profileSourceBadge.secured span{background:#26954d}
+.profileSourceBadge:focus-visible{outline:2px solid #555;outline-offset:1px}
+.profileSourceField{margin:4px 0 12px;min-width:0}
+.profileSourceField label{font-weight:400;margin:4px 0}
+.profileSourcePicker{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px;align-items:center}
+.profileSourcePicker select{min-width:0;width:100%;text-overflow:ellipsis}
+.profileSourcePicker .btn{width:auto;margin:0;padding:10px;white-space:nowrap}
+.profileSourceManager{margin:14px 0;padding:12px;border:1px solid var(--line);border-radius:12px}
+.profileSourceManager h3{margin:4px 0 8px;font-size:16px}
+.profileSourceManager [data-profile-source-editor]{padding-top:12px}
+.profileSourceVerified{display:flex;align-items:center;gap:9px;font-size:14px}
+.profileSourceVerified input{width:22px;height:22px;min-height:22px;flex:none;padding:0}
+.profileSourceDetails{white-space:pre-wrap;overflow-wrap:anywhere}
 </style>
 
 <meta name="application-name" content="Playboy Archiv">
@@ -2993,6 +3010,7 @@ body.archiveFilterOpen .bottom{display:none!important}
   <textarea id="editBio" placeholder="Kurzbio mit Absätzen und Zwischenüberschriften eingeben"></textarea>
   <button type="button" class="btn" id="generateBioDraftBtn">✦ Bio-Entwurf aus bestätigten Fakten</button>
   <div class="small" style="margin-top:4px;margin-bottom:8px">Der Generator erstellt nur einen prüfbaren Entwurf. Die bestehende Kurzbio wird erst geändert, wenn du den Entwurf ausdrücklich in den Editor übernimmst und anschließend das Profil speicherst.</div>
+  <div id="profileSourceManager" class="profileSourceManager"></div>
   <div class="modelRatingEdit">
   <div class="small" style="margin-top:12px;font-weight:700">Bewertung · alle Kategorien je 20%</div>
 
@@ -3081,10 +3099,16 @@ body.archiveFilterOpen .bottom{display:none!important}
   <input type="hidden" id="factKey">
   <label>Wert</label><input id="factValue" placeholder="z. B. 1,60 m">
   <label>Status</label><select id="factStatus"><option>offen</option><option>plausibel</option><option>verifiziert</option><option>widersprüchlich</option><option>verworfen</option></select>
-  <label>Quelle</label><input id="factSource" placeholder="Quelle / URL">
+  <div id="evidenceSourceManager" class="profileSourceManager"></div>
   <label>Notiz</label><textarea id="factNote"></textarea>
   <button class="btn primary" id="saveEvidenceBtn">Evidenz speichern</button>
   <button class="btn" id="cancelBtn">Abbrechen</button>
+ </div>
+
+ <div id="profileSourcePane" class="hidden">
+  <div id="profileSourceDetail"></div>
+  <button type="button" class="btn" id="profileSourceEditFromDetail">Quellen im Profil bearbeiten</button>
+  <button type="button" class="btn" onclick="closeOverlay()">Schließen</button>
  </div>
 
  <div id="revisionPane" class="hidden">
@@ -3504,6 +3528,7 @@ function normalizeStateForSchema(s){
  });
  if(!Array.isArray(s.people))s.people=[];
  if(!Array.isArray(s.evidence))s.evidence=[];
+ normalizeProfileSources(s);
  if(!Array.isArray(s.revisions))s.revisions=[];
  if(!Array.isArray(s.careerFacts))s.careerFacts=[];
  if(!Array.isArray(s.bioFacts))s.bioFacts=[];
@@ -3597,6 +3622,7 @@ function initialState(){
    {id:'MODEL-0001',name:'Tiffany Ryan',country:'USA',flag:'🇺🇸',region:'',city:'',height:'',measurements:'',weight:'',birthdate:'',favorite:false,bio:'US-amerikanisches Model mit dokumentierten Arbeiten in Glamour-, Fitness-, Lingerie- und Automotive-Publikationen.',categories:['Glamour','Lingerie','Fitness','Automotive'],photo:null},
   ],
   evidence:[],
+  profileSources:[],
   revisions:[],
   careerFacts:[],
   bioFacts:[],
@@ -4004,6 +4030,189 @@ function currentEvidence(key){
  const g=group(key); if(!g.length)return null;
  return g.find(e=>e.current) || g[0];
 }
+// Shared, manually checked profile sources. Verification is resolved by ID at render time.
+function normalizeProfileSources(s){
+ if(!Array.isArray(s.profileSources))s.profileSources=[];
+ // Preserve old free-text profile evidence as reusable, initially unverified sources.
+ // A former claim status such as “verifiziert” never verifies a shared source.
+ (Array.isArray(s.evidence)?s.evidence:[]).forEach(e=>{
+  if(!e||e.sourceId||!String(e.source||'').trim())return;
+  const title=String(e.source).trim();
+  let source=s.profileSources.find(x=>x&&x.title===title&&!x.details);
+  if(!source){source={id:'PSRC-'+(globalThis.crypto?.randomUUID?.()||`${Date.now()}-${Math.random().toString(36).slice(2)}`),title,details:'',verified:false,createdAt:new Date().toISOString()};s.profileSources.push(source)}
+  e.sourceId=source.id;e.sourceValue=String(e.value||'').trim();
+ });
+ return s;
+}
+const PROFILE_SOURCE_FIELDS=[
+ ['name','Name','editName'],['country','Land','editCountry'],['region','Region','editRegion'],
+ ['city','Stadt','editCity'],['height','Größe','editHeight'],['measurements','Maße','editMeasurements'],
+ ['weight','Gewicht','editWeight'],['birthdate','Geburtsdatum','editBirthdate'],['bio','Kurzbio','editBio']
+];
+let profileSourceDraft=null;
+function profileSources(){return Array.isArray(state.profileSources)?state.profileSources:[]}
+function profileSourceById(id,rows=profileSources()){return rows.find(s=>s&&s.id===id)||null}
+function profileSourceValue(m,key){
+ const value=String(m?.[key]||'').trim();
+ return key==='measurements'&&value?JSON.stringify([value,m.measurementsSystem||'auto']):value;
+}
+function profileSourceInputValue(key){
+ if(key==='fact')return document.getElementById('factValue').value.trim();
+ const field=PROFILE_SOURCE_FIELDS.find(f=>f[0]===key);
+ const value=document.getElementById(field[2]).value.trim();
+ const country=canonicalLocationValue('country',document.getElementById('editCountry').value);
+ const region=canonicalLocationValue('region',document.getElementById('editRegion').value,country);
+ if(key==='country')return country;
+ if(key==='region')return region;
+ if(key==='city')return canonicalLocationValue('city',value,country,region);
+ if(key==='measurements'&&value)return JSON.stringify([value,document.getElementById('editMeasurementsSystem').value]);
+ return value;
+}
+function modelProfileSource(m,key){
+ const ref=m.profileSources?.[key];
+ return ref&&ref.value===profileSourceValue(m,key)&&ref.value?profileSourceById(ref.sourceId):null;
+}
+function evidenceProfileSource(e){
+ if(!e||!String(e.value||'').trim())return null;
+ const linked=e.sourceValue===String(e.value).trim()?profileSourceById(e.sourceId):null;
+ return linked||(!e.sourceId&&String(e.source||'').trim()?{title:e.source,verified:false}:null);
+}
+function profileSourceText(s){return [s?.title,s?.details].filter(Boolean).join(' · ')}
+function evidenceSourceText(e){return profileSourceText(evidenceProfileSource(e))||e.source||'ohne Quelle'}
+function profileSourceBadge(s){
+ if(!s)return '';
+ const status=s.verified===true?'Quelle gesichert':'Quelle vorhanden';
+ const label=`${status}: ${profileSourceText(s)}`;
+ return `<button type="button" class="profileSourceBadge ${s.verified===true?'secured':'present'}" aria-label="${esc(label)}" title="${esc(label)}" data-profile-source="${esc(s.id||'')}" data-legacy-source="${s.id?'':esc(s.title)}"><span aria-hidden="true"></span></button>`;
+}
+function renderProfileSourceBadges(m){
+ const set=(id,key,fallback)=>{
+  const el=document.getElementById(id);if(!el)return;
+  el.insertAdjacentHTML('beforeend',profileSourceBadge(modelProfileSource(m,key)||fallback));
+ };
+ set('name','name');
+ set('summaryHeightBio','height',!String(m.height||'').trim()?evidenceProfileSource(currentEvidence('height')):null);
+ set('summaryMeasurements','measurements');set('summaryWeight','weight');set('summaryBirth','birthdate');
+ document.getElementById('profileShortBioContent').insertAdjacentHTML('afterbegin',profileSourceBadge(modelProfileSource(m,'bio')));
+ const location=document.querySelector('#summaryLocation .bioLocationText');
+ if(location)location.innerHTML=['city','region','country'].filter(k=>String(m[k]||'').trim()).map(k=>`<span>${esc(m[k])}${profileSourceBadge(modelProfileSource(m,k))}</span>`).join(', ')||'—';
+}
+document.addEventListener('click',e=>{
+ const badge=e.target.closest('[data-profile-source]');if(!badge)return;
+ const s=profileSourceById(badge.dataset.profileSource)||{title:badge.dataset.legacySource,verified:false};
+ const box=document.getElementById('profileSourceDetail');
+ box.innerHTML=`<h2>${esc(s.title)}</h2><p>${esc(s.verified===true?'🟢 Quelle gesichert':'🟡 Quelle vorhanden')}</p><p class="profileSourceDetails">${esc(s.details||'Keine weiteren Quellenangaben.')}</p><p class="small">„Gesichert“ bedeutet: Du hast diese Quelle geprüft. Der Status gilt für alle mit ihr verknüpften Profilangaben.</p>`;
+ document.getElementById('profileSourceEditFromDetail').onclick=()=>{
+  openProfileEdit();if(s.id)openProfileSourceEditor(s.id);
+ };
+ openOverlay('profileSourcePane');
+});
+function beginProfileSourceDraft(context){
+ document.querySelectorAll('[data-profile-source-editor]').forEach(box=>{box.innerHTML='';box.classList.add('hidden')});
+ profileSourceDraft={context,modelId:state.currentModelId,sources:JSON.parse(JSON.stringify(profileSources())),links:{},targetKey:'',editingId:''};
+ const fields=context==='profile'?PROFILE_SOURCE_FIELDS:[['fact','Quelle','factValue']];
+ fields.forEach(([key,label,inputId])=>{
+  if(context==='profile'){
+   const ref=model().profileSources?.[key];
+   if(ref&&ref.value===profileSourceInputValue(key)&&profileSourceById(ref.sourceId))profileSourceDraft.links[key]={...ref};
+  }
+  const hostId=`${context}Source-${key}`;
+  let host=document.getElementById(hostId);
+  if(!host){
+   host=document.createElement('div');host.id=hostId;host.className='profileSourceField';
+   const anchor=key==='measurements'?document.getElementById('editMeasurementsSystem'):document.getElementById(inputId);
+   anchor.insertAdjacentElement('afterend',host);
+  }
+  host.innerHTML=`<label class="small" for="${hostId}-select">Quelle für ${esc(label)}</label><div class="profileSourcePicker"><select id="${hostId}-select" data-profile-source-field="${key}" aria-label="Quelle für ${esc(label)}"></select><button type="button" class="btn" data-new-profile-source="${key}">＋ Neu</button></div><div class="small" id="${hostId}-status" aria-live="polite"></div>`;
+  host.querySelector('select').onchange=e=>{
+   if(e.target.value)profileSourceDraft.links[key]={sourceId:e.target.value,value:profileSourceInputValue(key)};
+   else delete profileSourceDraft.links[key];
+   refreshProfileSourcePickers();
+  };
+  host.querySelector('button').onclick=()=>openProfileSourceEditor('',key);
+  const invalidate=()=>{
+   const ref=profileSourceDraft?.context===context&&profileSourceDraft.links[key];
+   if(ref&&ref.value!==profileSourceInputValue(key)){
+    delete profileSourceDraft.links[key];refreshProfileSourcePickers();
+    document.getElementById(`${hostId}-status`).textContent='Angabe geändert – bitte die passende Quelle erneut auswählen.';
+   }
+  };
+  // Keep the existing location suggestion handlers and avoid accumulating listeners.
+  const bind=input=>{
+   if(input._profileSourceInvalidate){input.removeEventListener('input',input._profileSourceInvalidate);input.removeEventListener('change',input._profileSourceInvalidate)}
+   input._profileSourceInvalidate=invalidate;input.addEventListener('input',invalidate);input.addEventListener('change',invalidate);
+  };
+  bind(document.getElementById(inputId));
+  if(key==='measurements')bind(document.getElementById('editMeasurementsSystem'));
+ });
+ const manager=document.getElementById(context==='profile'?'profileSourceManager':'evidenceSourceManager');
+ manager.innerHTML=`<h3>Quellen verwalten</h3><div class="small">🟡 Quelle vorhanden · 🟢 Quelle von dir gesichert. Eine Sicherung gilt für alle Angaben dieser Quelle, auch bei anderen Models. Änderungen werden erst mit „${context==='profile'?'Profil':'Evidenz'} speichern“ übernommen.</div><label for="${context}SourceLibrary">Vorhandene Quelle bearbeiten</label><div class="profileSourcePicker"><select id="${context}SourceLibrary" data-profile-source-library><option value="">Quelle auswählen</option></select><button type="button" class="btn" data-source-library-new>＋ Neu</button></div><div data-profile-source-editor class="hidden"></div>`;
+ manager.querySelector('[data-profile-source-library]').onchange=e=>{if(e.target.value)openProfileSourceEditor(e.target.value)};
+ manager.querySelector('[data-source-library-new]').onclick=()=>openProfileSourceEditor('');
+ refreshProfileSourcePickers();
+}
+function profileSourceOptions(selected='',empty='Ohne Quelle'){
+ return `<option value="">${esc(empty)}</option>`+[...profileSourceDraft.sources].sort((a,b)=>String(a.title).localeCompare(String(b.title),'de')).map(s=>`<option value="${esc(s.id)}"${s.id===selected?' selected':''}>${s.verified===true?'🟢':'🟡'} ${esc(profileSourceText(s))}</option>`).join('');
+}
+function profileSourceManager(){return document.getElementById(profileSourceDraft.context==='profile'?'profileSourceManager':'evidenceSourceManager')}
+function refreshProfileSourcePickers(){
+ if(!profileSourceDraft)return;
+ const pane=document.getElementById(profileSourceDraft.context==='profile'?'profileEditPane':'evidenceFormPane');
+ pane.querySelectorAll('[data-profile-source-field]').forEach(select=>{
+  const key=select.dataset.profileSourceField,ref=profileSourceDraft.links[key];
+  select.innerHTML=profileSourceOptions(ref?.sourceId);
+  const status=document.getElementById(`${profileSourceDraft.context}Source-${key}-status`);
+  const s=ref&&profileSourceById(ref.sourceId,profileSourceDraft.sources);
+  status.textContent=s?(s.verified===true?'🟢 Quelle gesichert':'🟡 Quelle vorhanden'):'';
+ });
+ const library=profileSourceManager().querySelector('[data-profile-source-library]');
+ library.innerHTML=profileSourceOptions(profileSourceDraft.editingId,'Quelle auswählen');
+}
+function openProfileSourceEditor(id,targetKey=''){
+ if(!profileSourceDraft)return;
+ const s=profileSourceById(id,profileSourceDraft.sources);
+ profileSourceDraft.editingId=s?.id||'';profileSourceDraft.targetKey=targetKey;
+ const box=profileSourceManager().querySelector('[data-profile-source-editor]');
+ box.classList.remove('hidden');
+ box.innerHTML=`<h3>${s?'Quelle bearbeiten':'Neue Quelle'}</h3><label for="sourceTitleInput">Bezeichnung</label><input id="sourceTitleInput" maxlength="200" placeholder="z. B. Playboy USA · Januar 2007" value="${esc(s?.title||'')}"><label for="sourceDetailsInput">Fundstelle / weitere Angaben</label><textarea id="sourceDetailsInput" maxlength="2000" placeholder="z. B. Seite 76, Artikel oder URL">${esc(s?.details||'')}</textarea><label class="profileSourceVerified"><input type="checkbox" id="sourceVerifiedInput"${s?.verified===true?' checked':''}> Quelle gesichert – von mir geprüft</label><p class="small">Der Status gilt für alle verknüpften Angaben. Eine vorhandene Quelle allein bedeutet noch keine gesicherte Angabe.</p><button type="button" class="btn" data-source-apply>Quelle übernehmen</button><button type="button" class="btn" data-source-cancel>Quellenbearbeitung abbrechen</button><p class="small" data-source-error role="alert"></p>`;
+ box.querySelector('[data-source-apply]').onclick=applyProfileSourceEditor;
+ box.querySelector('[data-source-cancel]').onclick=()=>{box.classList.add('hidden');profileSourceDraft.editingId='';profileSourceDraft.targetKey='';refreshProfileSourcePickers()};
+ refreshProfileSourcePickers();box.scrollIntoView({block:'center',behavior:'smooth'});box.querySelector('input').focus({preventScroll:true});
+}
+function applyProfileSourceEditor(){
+ const box=profileSourceManager().querySelector('[data-profile-source-editor]');
+ const title=box.querySelector('#sourceTitleInput').value.trim(),details=box.querySelector('#sourceDetailsInput').value.trim();
+ const error=box.querySelector('[data-source-error]');
+ if(!title){error.textContent='Bitte eine Bezeichnung eingeben.';return}
+ const identity=s=>[s.title,s.details||''].map(x=>String(x).trim().toLocaleLowerCase('de-DE')).join('\n');
+ const duplicate=profileSourceDraft.sources.find(s=>s.id!==profileSourceDraft.editingId&&identity(s)===identity({title,details}));
+ if(duplicate){error.textContent='Diese Quelle ist bereits vorhanden. Bitte die vorhandene Quelle auswählen.';return}
+ let source=profileSourceById(profileSourceDraft.editingId,profileSourceDraft.sources);
+ if(!source){source={id:'PSRC-'+(globalThis.crypto?.randomUUID?.()||`${Date.now()}-${Math.random().toString(36).slice(2)}`),createdAt:new Date().toISOString()};profileSourceDraft.sources.push(source)}
+ Object.assign(source,{title,details,verified:box.querySelector('#sourceVerifiedInput').checked,updatedAt:new Date().toISOString()});
+ const key=profileSourceDraft.targetKey;
+ if(key)profileSourceDraft.links[key]={sourceId:source.id,value:profileSourceInputValue(key)};
+ profileSourceDraft.editingId='';profileSourceDraft.targetKey='';box.classList.add('hidden');refreshProfileSourcePickers();
+ if(key)document.getElementById(`${profileSourceDraft.context}Source-${key}`).scrollIntoView({block:'center',behavior:'smooth'});
+ toast('Quelle vorgemerkt. Zum Übernehmen bitte das Profil bzw. die Evidenz speichern.');
+}
+function profileSourceDraftReady(){
+ if(!profileSourceDraft||profileSourceDraft.modelId!==state.currentModelId)return false;
+ if(!profileSourceManager().querySelector('[data-profile-source-editor]').classList.contains('hidden')){
+  toast('Bitte die Quellenbearbeitung zuerst übernehmen oder abbrechen.');return false;
+ }
+ return true;
+}
+function commitProfileSourceDraft(m){
+ state.profileSources=profileSourceDraft.sources;
+ const links={};
+ PROFILE_SOURCE_FIELDS.forEach(([key])=>{
+  const ref=profileSourceDraft.links[key];
+  if(ref&&ref.value&&ref.value===profileSourceValue(m,key)&&profileSourceById(ref.sourceId))links[key]={...ref};
+ });
+ m.profileSources=links;
+}
+
 function resetSearchesInView(view){
  if(!view)return;
  view.querySelectorAll('input[type="search"]').forEach(input=>{
@@ -4817,7 +5026,7 @@ function renderLedger(){
   const cur=currentEvidence(key);
   const logs=state.revisions.filter(r=>r.modelId===state.currentModelId&&r.key===key);
   return `<div class="fact"><b>${label}</b><div class="small">${countLabel(g.length,'Evidenz','Evidenzen')}</div>
-  ${g.map(e=>`<div class="evidence ${e.id===cur?.id?'current':''}"><b>${esc(e.value)}</b><div class="small">${esc(e.status)} · ${esc(e.source||'ohne Quelle')}</div>${e.id===cur?.id?'<div class="good small">✓ aktueller Profilwert</div>':''}</div>`).join('')}
+  ${g.map(e=>`<div class="evidence ${e.id===cur?.id?'current':''}"><b>${esc(e.value)}</b><div class="small">${esc(e.status)} · ${esc(evidenceSourceText(e))}</div>${e.id===cur?.id?'<div class="good small">✓ aktueller Profilwert</div>':''}</div>`).join('')}
   ${logs.map(r=>`<div class="revisionLog"><b>${esc(r.from)} → ${esc(r.to)}</b><div class="small">${esc(r.reason)}</div><div class="small">${new Date(r.at).toLocaleString('de-DE')}</div></div>`).join('')}
   </div>`;
  }).join('') || '<div class="small">Noch keine Evidenz gespeichert.</div>';
@@ -5225,13 +5434,14 @@ document.getElementById('profileRatingIncomplete').textContent=
  document.getElementById('summaryMeasurements').textContent=formattedMeasurements(m.measurements,m.measurementsSystem);
  document.getElementById('summaryWeight').textContent=formatWeightDisplay(m.weight);
  document.getElementById('summaryBirth').textContent=formatBirthWithAge(m.birthdate);
+ renderProfileSourceBadges(m);
  renderProfileConfirmedFacts(m.id);
  renderProfileCoverage(m.id);
  renderProfileArchiveOverview();
  renderArchive();
 }
 function openOverlay(pane){
- ['timelinePane','researchPane','researchImportPane','factPromotionPane','bioDraftPane','personPane','publicationDetailPane','shootingDetailPane','directMediaTransferPane','archiveEditPane','videoPreviewPane','seriesDetailPane','galleryDetailPane','legacyMigrationPane','archivePane','profileEditPane','evidenceFormPane','revisionPane','modelPane','plusPane'].forEach(id=>document.getElementById(id).classList.add('hidden'));
+ ['timelinePane','researchPane','researchImportPane','factPromotionPane','bioDraftPane','personPane','publicationDetailPane','shootingDetailPane','directMediaTransferPane','archiveEditPane','videoPreviewPane','seriesDetailPane','galleryDetailPane','legacyMigrationPane','archivePane','profileEditPane','evidenceFormPane','profileSourcePane','revisionPane','modelPane','plusPane'].forEach(id=>document.getElementById(id).classList.add('hidden'));
  document.getElementById(pane).classList.remove('hidden');
  document.getElementById('overlay').classList.add('open');
 }
@@ -5258,25 +5468,31 @@ function openEvidence(key){
  document.getElementById('evidenceTitle').textContent=(key==='height'?'Größe':'Herkunft')+' – Evidenz hinzufügen';
  document.getElementById('factValue').value='';
  updateHeightInputHint(key);
- document.getElementById('factSource').value='';
+ beginProfileSourceDraft('evidence');
  document.getElementById('factNote').value='';
  document.getElementById('factStatus').value='offen';
  openOverlay('evidenceFormPane');
 }
 document.querySelectorAll('[data-add-evidence]').forEach(b=>b.onclick=()=>openEvidence(b.dataset.addEvidence));
 document.getElementById('saveEvidenceBtn').onclick=()=>{
+ if(!profileSourceDraftReady())return;
+ const previousSources=state.profileSources;
  const key=document.getElementById('factKey').value;
  const value=document.getElementById('factValue').value.trim();
  if(!value){toast('Bitte einen Wert eingeben.');return}
  const g=group(key);
+ const ref=profileSourceDraft.links.fact;
+ const source=ref&&ref.value===value?profileSourceById(ref.sourceId,profileSourceDraft.sources):null;
+ state.profileSources=profileSourceDraft.sources;
  state.evidence.push({
   id:'E-'+Date.now(), modelId:state.currentModelId,key,value,
   status:document.getElementById('factStatus').value,
-  source:document.getElementById('factSource').value.trim(),
+  source:source?profileSourceText(source):'',sourceId:source?.id||'',sourceValue:source?value:'',
   note:document.getElementById('factNote').value.trim(),
   current:g.length===0, at:new Date().toISOString()
  });
- save();closeOverlay();render();
+ if(!save()){state.evidence.pop();state.profileSources=previousSources;return}
+ profileSourceDraft=null;closeOverlay();render();
  toast(g.length===0?'Profilwert gespeichert.':`Evidenz gespeichert. Revision prüfen (${g.length+1}) ist sichtbar.`);
 };
 function openRevision(key){
@@ -5284,7 +5500,7 @@ function openRevision(key){
  const box=document.getElementById('revisionEvidence');
  box.innerHTML=`<div class="small">${g.length} Evidenzen</div>`+
  g.map(e=>`<div class="evidence ${e.id===cur?.id?'current':''}">
-  <b>${esc(e.value)}</b><div class="small">Status: ${esc(e.status)}</div><div class="small">Quelle: ${esc(e.source||'ohne Quelle')}</div>
+  <b>${esc(e.value)}</b><div class="small">Status: ${esc(e.status)}</div><div class="small">Quelle: ${esc(evidenceSourceText(e))}</div>
   ${e.id===cur?.id?'<div class="good small">✓ aktueller Wert</div>':`<button class="btn" data-promote="${e.id}" data-key="${key}">Diesen Wert übernehmen</button>`}
  </div>`).join('');
  box.querySelectorAll('[data-promote]').forEach(b=>b.onclick=()=>promote(b.dataset.key,b.dataset.promote));
@@ -5996,7 +6212,7 @@ function validateImportEnvelope(data){
 async function applyImportedEnvelope(data,rootDir=null){
  if(!validateImportEnvelope(data))throw new Error('Ungültiges Archivformat');
  const oldState=state;
- state=data.state;
+ state=normalizeProfileSources(data.state);
  if(!state.research)state.research={};
  if(!Array.isArray(state.evidence))state.evidence=[];
  if(!Array.isArray(state.revisions))state.revisions=[];
@@ -8532,6 +8748,7 @@ function useBioDraft(){
  const draft=document.getElementById('bioDraftText').value.trim();
  if(!draft){toast('Der Bio-Entwurf ist leer.');return}
  document.getElementById('editBio').value=draft;
+ document.getElementById('editBio').dispatchEvent(new Event('input'));
  openOverlay('profileEditPane');
  toast('Entwurf in den Kurzbio-Editor übernommen. Noch nicht gespeichert.');
 }
@@ -8556,6 +8773,7 @@ function openProfileEdit(){
  setStarRating(document.getElementById('editRatingImpression'),m.ratingImpression); 
  refreshLocationSuggestions(m.country||'',m.region||'');
  bindLocationSuggestionInputs('editCountry','editRegion','editCity');
+ beginProfileSourceDraft('profile');
  openOverlay('profileEditPane');
 }
 function toggleProfileShortBio(){
@@ -8633,7 +8851,9 @@ async function optimizedProfilePhotoDataUrl(file){
 }
 
 document.getElementById('saveProfileBtn').onclick=()=>{
- const m=model();
+ if(!profileSourceDraftReady())return;
+ const m=model(),previous=JSON.parse(JSON.stringify(m)),previousSources=state.profileSources;
+ const rollback=()=>{Object.keys(m).forEach(k=>delete m[k]);Object.assign(m,previous);state.profileSources=previousSources};
  const newName=document.getElementById('editName').value.trim();
  if(newName)m.name=newName;
  m.country=canonicalLocationValue('country',document.getElementById('editCountry').value);
@@ -8646,6 +8866,7 @@ document.getElementById('saveProfileBtn').onclick=()=>{
  m.weight=document.getElementById('editWeight').value.trim();
  m.birthdate=document.getElementById('editBirthdate').value;
  m.bio=document.getElementById('editBio').value.trim();
+ commitProfileSourceDraft(m);
  m.ratingFace=ratingStoredValue(document.getElementById('editRatingFace'));
  m.ratingBust=ratingStoredValue(document.getElementById('editRatingBust')); 
  m.ratingPussy=ratingStoredValue(document.getElementById('editRatingPussy'));
@@ -8654,7 +8875,8 @@ document.getElementById('saveProfileBtn').onclick=()=>{
  m.favorite=Math.round(rating.percent)===100;
  const f=document.getElementById('editPhoto').files[0];
  const finish=()=>{
-   if(!save()){toast('Profil konnte nicht gespeichert werden.');return}
+   if(!save()){rollback();toast('Profil konnte nicht gespeichert werden.');return}
+   profileSourceDraft=null;
    closeOverlay();initCollapsibles();render();renderModels();renderPeople();initCollapsibles();bindInteractiveMedia(document);showProfile();toast('Profil gespeichert.');
  };
  if(f){
@@ -8663,7 +8885,7 @@ document.getElementById('saveProfileBtn').onclick=()=>{
      finish();
    }).catch(err=>{
      console.error(err);
-     toast('Profilbild konnte nicht verarbeitet werden.');
+     rollback();toast('Profilbild konnte nicht verarbeitet werden.');
    });
  }else finish();
 };
