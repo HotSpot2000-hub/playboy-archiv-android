@@ -1,5 +1,63 @@
 # Playboy Archiv -- Projektstatus
 
+Stand: 2026-12-31
+Referenz-Commit: `344ef2c84a158a3e653b6c3e380b40e02fdccbe2`
+
+> Verbindliche Übergabedatei. Vor neuer Arbeit `AGENTS.md` lesen, Referenz mit `main` vergleichen und aktuelle Dateien abrufen. Benutzer lädt vollständige Ersatzdateien selbst hoch. Nicht direkt pushen.
+
+## Bestätigter Ausgangsstand
+
+Der vollständige Rückbau der automatischen Foto-/Video-/3D-Körpermaßermittlung ist auf main angekommen. Die vier Upload-Commits seit 40a5c956 wurden geprüft; geändert wurden ausschließlich die fünf gelieferten Rückbaudateien. Letzter verifizierter vollständiger erfolgreicher APK-Build: **615**, Workflowlauf **52853998891**, signiertes Artefakt **Playboy-Archiv-Build-615**. Der Benutzer hat installiert und nach erster Durchsicht bestätigt, dass der Rückbau funktioniert. Frühere Hinweise „Rückbau vorbereitet, noch nicht gebaut“ sind historisch überholt.
+
+Verbindliches Ziel bleibt das lebendige Archiv. Keine Wiederaufnahme automatischer Maßermittlung. Manuell gepflegte Profilangaben, Medien und normales Archiv bleiben erhalten. APK ausschließlich als Update installieren; App nicht deinstallieren und Speicher nicht zurücksetzen.
+
+## Neue Änderung vorbereitet: wiederverwendbare Quellen für Profilangaben
+
+Benutzerwunsch: Eine erworbene Printausgabe hat Korrekturen am Profil von Breann McGregor ermöglicht. Profilangaben sollen mit wiederverwendbaren Quellen verknüpft werden. Gelber Kreis bedeutet Quelle vorhanden; grüner Kreis bedeutet Quelle vom Benutzer gesichert. Der Prüfstatus gehört zur Quelle und gilt für alle verknüpften Angaben, auch bei anderen Models.
+
+### Umsetzung in www/index.html
+
+- Im Profileditor optionale Quellenauswahl direkt bei Name, Land, Region, Stadt, Größe, Maßen, Gewicht, Geburtsdatum und Kurzbio. Bestehende Quellen auswählen oder über „＋ Neu“ eine Quelle anlegen.
+- Gemeinsame Quellenverwaltung im Profileditor: Bezeichnung, Fundstelle/weitere Angaben (z. B. Ausgabe, Seite oder URL) und Checkbox „Quelle gesichert – von mir geprüft“. Vorhandene Quellen können umbenannt, ergänzt, gesichert und wieder auf ungesichert gesetzt werden. Gleichlautende Bezeichnung plus gleiche Fundstelle wird als Dublette abgewiesen. Unterschiedliche Fundstellen bleiben möglich.
+- Dezente gelbe/grüne Kreise bei den zugehörigen Angaben in der Profilansicht. Antippen zeigt Quelle, Fundstelle und Status; dort ist auch der Wechsel zum Profileditor möglich. Kein Kreis ohne gültige Quellenverknüpfung. Bei Herkunft separate Zuordnung zu Stadt/Region/Land, bei Geburtsdatum umfasst die Anzeige auch das daraus berechnete Alter.
+- Der Status wird beim Anzeigen anhand einer gemeinsamen stabilen Quellen-ID aufgelöst. Eine Änderung am Quellenstatus gilt für alle verknüpften Profilangaben; keine Kopie eines grünen Status in jedem einzelnen Wert.
+- Quellenzuordnungen enthalten zusätzlich den ursprünglich zugeordneten Wert. Bei Änderung der Angabe wird die bisherige Zuordnung aufgehoben und kann neu gewählt werden. Das betrifft auch Änderungen am BH-Größensystem. Ein veralteter Beleg soll keinen anderen Wert grün bestätigen. Änderungen an Quellen selbst ändern keine Profilwerte.
+- Quellenbearbeitung und Zuordnungen bleiben zunächst ein Entwurf. „Quelle übernehmen“ merkt sie vor; erst „Profil speichern“ bzw. „Evidenz speichern“ persistiert sie. Abbrechen verwirft den Entwurf. Ein noch offener Quelleneditor blockiert das äußere Speichern mit einem Hinweis, bis er übernommen oder abgebrochen wird.
+- Auch das vorhandene Evidenzformular für Größe/Herkunft verwendet die gemeinsame Quellenliste. Frühere Freitextquellen aus diesen Profilevidenzen werden additiv zu zunächst ungesicherten Quellen, mit ID und Wertbezug. Die alten Texte bleiben erhalten. Der alte Evidenzstatus „verifiziert“ sichert NICHT automatisch eine Quelle. Allgemeine Research-Belege und bestätigte Karriere-/Bio-/Archivfakten behalten ihre bisherige eigene Arbeitsweise.
+
+### Speicherung und Umfang
+
+Neue optionale Metadaten: `state.profileSources`, `model.profileSources[field]={sourceId,value}` und `evidence.sourceId/sourceValue`. Keine neue Datenbank, kein Datenbank-Reset, kein Wechsel von Store/Schema/App-ID und keine Löschung vorhandener Daten. JSON- und vollständige Archivexporte enthalten weiterhin den gesamten State und damit auch Quellen/Zuordnungen. Die Archivwiederherstellung berücksichtigt neue sowie ältere Sicherungen. IndexedDB-Metadatenspeicherung bleibt im bestehenden System. Sofortige Speicherablehnungen rollen die neu geänderten Profil-/Quellendaten zurück; vorhandene asynchrone Speicherfehlerbehandlung bleibt unverändert.
+
+Nur **www/index.html** funktional geändert. Keine Änderungen an nativer Bridge, Android-Workflow, Signierung oder Medienfunktionen. **STATUS.md** im selben Arbeitsgang aktualisiert.
+
+### Durchgeführte Prüfungen und Grenzen
+
+- Beide Inline-JavaScript-Blöcke mit Node syntaxgeprüft.
+- Vollständige App in JSDOM mit fake IndexedDB gebootet. Quellen anlegen, auswählen, wiederverwenden, Abbrechen, Dublettenprüfung, globale Sicherung/Rücknahme und Umbenennung über mehrere Profile getestet. Kreise und antippbare Quellendetails geprüft. Eingabeänderungen und BH-Systemwechsel entfernen alte Zuordnungen; ein programmatisch geänderter Wert übernimmt keinen alten grünen Beleg.
+- Alte Freitextquellen bleiben lesbar und werden ohne automatische Sicherung wiederverwendbar. Quellen enthalten korrekt maskierte Texte, auch bei HTML-/Anführungszeichen in Bezeichnung und Fundstelle. Sofortig abgewiesenes Speichern für Profil und Evidenz rollt zurück.
+- Neustart mit derselben fake IndexedDB sowie JSON-Export/-Import und Wiederherstellung eines älteren Backups getestet: Quellen-IDs, Status, Zuordnungen und Werte erhalten. Quelleneditor-Wechsel auf doppelte Formular-IDs geprüft.
+- Bestehender Archiv-Rückbautest erneut erfolgreich: Einstellungen, Shooting mit Fotos/Video, Galerie, Bildvollbild/Zurück und Videowiedergabe weiterhin zugänglich. Keine automatischen Maßanalyse-Einstiege zurückgekehrt; manuelle Werte und alte unsichtbare Metadaten bleiben erhalten.
+- JSDOM meldet weiterhin die bereits im Ausgangsstand bestehende CSS-Parsergrenze. Das ist keine echte mobile Layoutprüfung. Kein vollständiger lokaler Android-/Gradle-Build und noch kein Test dieser Änderung auf dem S25. Erfolgreicher Build 615 bestätigt nur die Ausgangsbasis, nicht diese Quellenänderung.
+
+## Lieferung und nächster Schritt
+
+Zwei vollständige Ersatzdateien mit unveränderten Namen:
+1. **index.html** → Repositoryordner **www**.
+2. **STATUS.md** → Hauptverzeichnis, am besten zuletzt hochladen.
+
+Nach „Hochgeladen“ beide Dateien gegen die Quellenlieferung prüfen, aktuellen main erneut abrufen und den dazugehörigen endgültigen vollständigen APK-Build einschließlich Signierung prüfen. Erst dann genaue neue APK-Nummer nennen. Zwischenbuilds nicht installieren. APK ausschließlich als Update.
+
+Handytest: Breann McGregor öffnen → Profil bearbeiten → bei einem passenden Feld neue Printquelle mit Ausgabe/Seite anlegen → Quelle übernehmen → Profil speichern. Gelber Kreis muss im Profil antippbar sein. Dieselbe Quelle bei einer weiteren Angabe wählen und speichern. Quelle unter „Quellen verwalten“ gesichert markieren, übernehmen und Profil speichern: beide Kreise grün. App neu öffnen und Erhalt prüfen. Bei Änderung eines belegten Werts muss dessen bisherige Zuordnung entfallen, bis die passende Quelle erneut gewählt wird. Andere Profilwerte und Archivfunktionen müssen erhalten bleiben.
+
+---
+
+## Historische Übergabe vor dem erfolgreichen Rückbau
+
+Der folgende unverändert bewahrte Verlauf beschreibt frühere Arbeitsschritte. Aussagen zum damals nur vorbereiteten Rückbau und alle älteren Maßforschungspläne sind durch den aktuellen Stand oben ersetzt.
+
+# Playboy Archiv -- Projektstatus
+
 Stand: 2026-12-30
 Referenz-Commit: `40a5c956c1c6ce644a6ba4ff8bc0174d9d847c3f`
 
