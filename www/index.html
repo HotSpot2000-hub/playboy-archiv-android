@@ -2029,6 +2029,14 @@ body.archiveFilterOpen .bottom{display:none!important}
 .profileSourceVerified{display:flex;align-items:center;gap:9px;font-size:14px}
 .profileSourceVerified input{width:22px;height:22px;min-height:22px;flex:none;padding:0}
 .profileSourceDetails{white-space:pre-wrap;overflow-wrap:anywhere}
+
+.profileSourceSearch{min-width:0}
+.profileSourceSearch input{width:100%;min-width:0;text-overflow:ellipsis}
+.profileSourcePicker{align-items:start}
+.profileSourceSearchList{margin-top:5px;padding:5px;max-height:250px;overflow:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:12px;background:#fff;box-shadow:0 6px 16px rgba(0,0,0,.1)}
+.profileSourceSearchList button{display:block;width:100%;padding:11px 9px;border:0;border-radius:8px;background:#fff;color:inherit;font:inherit;text-align:left;overflow-wrap:anywhere;min-height:44px}
+.profileSourceSearchList button.active,.profileSourceSearchList button:focus-visible{background:#eee7f0;outline:2px solid #6b4771;outline-offset:-2px}
+.profileSourceSearchHint{margin-top:5px;line-height:1.4}
 </style>
 
 <meta name="application-name" content="Playboy Archiv">
@@ -4170,10 +4178,53 @@ function beginProfileSourceDraft(context){
  });
  const manager=document.getElementById(context==='profile'?'profileSourceManager':'evidenceSourceManager');
  manager.innerHTML=`<h3>Quellen verwalten</h3><div class="small">🟡 Quelle vorhanden · 🟢 Quelle von dir gesichert. Eine Sicherung gilt für alle Angaben dieser Quelle, auch bei anderen Models. Änderungen werden erst mit „${context==='profile'?'Profil':'Evidenz'} speichern“ übernommen.</div><label for="${context}SourceLibrary">Vorhandene Quelle bearbeiten</label><div class="profileSourcePicker"><select id="${context}SourceLibrary" data-profile-source-library><option value="">Quelle auswählen</option></select><button type="button" class="btn" data-source-library-new>＋ Neu</button></div><div data-profile-source-editor class="hidden"></div>`;
- manager.querySelector('[data-profile-source-library]').onchange=e=>{if(e.target.value)openProfileSourceEditor(e.target.value)};
+ manager.querySelector('[data-profile-source-library]').onchange=e=>{if(e.target.value)openProfileSourceEditor(e.target.value);else{profileSourceDraft.editingId='';profileSourceDraft.targetKey='';manager.querySelector('[data-profile-source-editor]').classList.add('hidden');refreshProfileSourcePickers()}};
  manager.querySelector('[data-source-library-new]').onclick=()=>openProfileSourceEditor('');
  refreshProfileSourcePickers();
 }
+// Search existing sources without changing a link until a suggestion is selected.
+function installProfileSourceSearch(select,emptyLabel){
+ if(select._sourceSearchSync){select._sourceSearchSync();return}
+ const wrap=document.createElement('div');wrap.className='profileSourceSearch';
+ const input=document.createElement('input');input.id=select.id+'-search';input.type='text';input.autocomplete='off';input.placeholder='Quelle suchen …';
+ input.setAttribute('role','combobox');input.setAttribute('aria-autocomplete','list');input.setAttribute('aria-expanded','false');
+ input.setAttribute('aria-label',select.getAttribute('aria-label')||'Vorhandene Quelle suchen');
+ const list=document.createElement('div');list.id=select.id+'-suggestions';list.className='profileSourceSearchList hidden';list.setAttribute('role','listbox');
+ input.setAttribute('aria-controls',list.id);
+ const hint=document.createElement('div');hint.className='small profileSourceSearchHint hidden';hint.setAttribute('aria-live','polite');
+ const label=select.closest('.profileSourceField,.profileSourceManager')?.querySelector(`label[for="${select.id}"]`);if(label)label.htmlFor=input.id;
+ select.insertAdjacentElement('beforebegin',wrap);wrap.append(input,list,hint,select);select.hidden=true;select.tabIndex=-1;select.setAttribute('aria-hidden','true');
+ let active=-1;
+ const selectedLabel=()=>select.value?select.options[select.selectedIndex]?.textContent||emptyLabel:emptyLabel;
+ const close=()=>{list.classList.add('hidden');hint.classList.add('hidden');input.setAttribute('aria-expanded','false');input.removeAttribute('aria-activedescendant');active=-1};
+ select._sourceSearchSync=()=>{input.value=selectedLabel();close()};
+ const choose=id=>{select.value=id;select.dispatchEvent(new Event('change',{bubbles:true}));select._sourceSearchSync();if(!select.hasAttribute('data-profile-source-library'))input.focus({preventScroll:true});close()};
+ const show=query=>{
+  const terms=String(query||'').trim().toLocaleLowerCase('de-DE').split(/\s+/).filter(Boolean);
+  const matches=[...select.options].filter(o=>o.value&&terms.every(t=>o.textContent.toLocaleLowerCase('de-DE').includes(t)));
+  const options=[...(!terms.length?[{value:'',textContent:emptyLabel}]:[]),...matches.slice(0,8)];
+  list.innerHTML=options.map((o,i)=>`<button type="button" tabindex="-1" role="option" id="${esc(list.id)}-${i}" aria-selected="${o.value===select.value}" data-source-search-pick="${esc(o.value)}">${esc(o.textContent)}</button>`).join('');
+  list.querySelectorAll('button').forEach(button=>{
+   button.onpointerdown=e=>e.preventDefault();
+   button.onclick=()=>choose(button.dataset.sourceSearchPick);
+  });
+  hint.textContent=!matches.length?'Keine passende Quelle gefunden. Über „＋ Neu“ kannst du eine anlegen.':matches.length>8?`${matches.length} Treffer – bitte den Suchtext eingrenzen. Vorschlag antippen, um ihn auszuwählen.`:'Vorschlag antippen, um die Quelle auszuwählen. Die Suche allein ändert keine Zuordnung.';
+  list.classList.toggle('hidden',!options.length);hint.classList.remove('hidden');input.setAttribute('aria-expanded',options.length?'true':'false');active=-1;input.removeAttribute('aria-activedescendant');
+ };
+ input.onfocus=()=>{input.select();show('')};input.oninput=()=>show(input.value);
+ input.onblur=()=>select._sourceSearchSync();
+ input.onkeydown=e=>{
+  if(e.key==='Escape'){e.preventDefault();select._sourceSearchSync();return}
+  if(!['ArrowDown','ArrowUp','Enter'].includes(e.key))return;
+  e.preventDefault();if(list.classList.contains('hidden'))show(input.value===selectedLabel()?'':input.value);
+  const buttons=[...list.querySelectorAll('button')];if(!buttons.length)return;
+  if(e.key==='Enter'){choose(buttons[active<0?0:active].dataset.sourceSearchPick);return}
+  active=active<0?(e.key==='ArrowDown'?0:buttons.length-1):(active+(e.key==='ArrowDown'?1:-1)+buttons.length)%buttons.length;
+  buttons.forEach((b,i)=>b.classList.toggle('active',i===active));input.setAttribute('aria-activedescendant',buttons[active].id);buttons[active].scrollIntoView({block:'nearest'});
+ };
+ select.addEventListener('change',()=>select._sourceSearchSync());select._sourceSearchSync();
+}
+
 function profileSourceOptions(selected='',empty='Ohne Quelle'){
  return `<option value="">${esc(empty)}</option>`+[...profileSourceDraft.sources].sort((a,b)=>String(a.title).localeCompare(String(b.title),'de')).map(s=>`<option value="${esc(s.id)}"${s.id===selected?' selected':''}>${s.verified===true?'🟢':'🟡'} ${esc(profileSourceText(s))}</option>`).join('');
 }
@@ -4184,6 +4235,7 @@ function refreshProfileSourcePickers(){
  pane.querySelectorAll('[data-profile-source-field]').forEach(select=>{
   const key=select.dataset.profileSourceField,ref=profileSourceDraft.links[key];
   select.innerHTML=profileSourceOptions(ref?.sourceId);
+  installProfileSourceSearch(select,'Ohne Quelle');
   const status=document.getElementById(`${profileSourceDraft.context}Source-${key}-status`);
   const s=ref&&profileSourceById(ref.sourceId,profileSourceDraft.sources);
   status.textContent=s?(s.verified===true?'🟢 Quelle gesichert':'🟡 Quelle vorhanden'):'';
@@ -4192,6 +4244,7 @@ function refreshProfileSourcePickers(){
  });
  const library=profileSourceManager().querySelector('[data-profile-source-library]');
  library.innerHTML=profileSourceOptions(profileSourceDraft.editingId,'Quelle auswählen');
+ installProfileSourceSearch(library,'Quelle auswählen');
 }
 function openProfileSourceEditor(id,targetKey=''){
  if(!profileSourceDraft)return;
@@ -4828,10 +4881,19 @@ function renderGlobalPublications(){
   }).slice().sort((a,b)=>Number(a.issueNumber||0)-Number(b.issueNumber||0)||String(publicationPeriodLabel(a)||'').localeCompare(String(publicationPeriodLabel(b)||''),'de',{numeric:true}));
   return {sr,pubs};
  }).filter(row=>row.pubs.length);
- box.innerHTML=rows.length?`<div class="publicationManageList">${rows.map(({sr,pubs})=>{
+ if(!rows.some(row=>row.sr.id===window.globalPrintSeriesBrowseId))window.globalPrintSeriesBrowseId=rows[0]?.sr.id||'';
+ const picker=rows.map(({sr})=>`<button type="button" class="${sr.id===window.globalPrintSeriesBrowseId?'active':''}" data-global-print-series-pick="${esc(sr.id)}">${esc(sr.title||'Reihe')}</button>`).join('');
+ const selectedRows=rows.filter(row=>row.sr.id===window.globalPrintSeriesBrowseId);
+ box.innerHTML=rows.length?`<div class="publicationManageList">${selectedRows.map(({sr,pubs})=>{
   const cards=pubs.map(pub=>{const models=publicationCoverModelNames(pub),photographers=publicationCoverPhotographerNames(pub);return `<div class="publicationIssueCard"><button type="button" class="publicationManageCover" data-global-publication="${esc(pub.id)}" data-publication-cover="${esc(pub.id)}" aria-label="${esc(publicationDisplayTitle(pub))} öffnen"><span class="small">Kein Cover</span></button><div class="publicationIssueBody"><button type="button" class="publicationIssueOpen" data-global-publication="${esc(pub.id)}"><span class="publicationIssueLine"><b>${String(pub.issueNumber||'').trim()?`Nr. ${esc(pub.issueNumber)}`:'Ausgabe'}</b><span>${esc(publicationCompactPeriodLabel(pub)||'Zeitraum noch offen')}</span></span></button><div class="small publicationManageArea">${esc(archiveAreaLabel(pub.archiveArea))}</div>${managementNamesStackHtml(models,'Cover-Models noch nicht erfasst','small publicationManageModels')}${managementNamesStackHtml(photographers.map(name=>`📷 ${name}`),'','small publicationManageModels publicationManagePhotographers')}<div class="publicationManageBadges">${publicationStockBadge(pub)}${pub.hasPdf?'<span class="pdfBadge">PDF vorhanden</span>':''}</div></div></div>`}).join('');
-  return `<div class="publicationManageCard seriesBrowseCard"><div class="publicationManageHead seriesBrowseCardHead"><span class="publicationManageIcon seriesBrowseIcon" aria-hidden="true">▤</span><div class="publicationSeriesHeading seriesBrowseTitle">${esc(sr.title||'Reihe')}</div><span class="overviewHeadSpacer" aria-hidden="true"></span></div><div class="publicationSeriesBody">${cards}</div></div>`;
+  return `<div class="publicationManageCard seriesBrowseCard"><div class="publicationManageHead seriesBrowseCardHead"><span class="publicationManageIcon seriesBrowseIcon" aria-hidden="true">▤</span><div class="publicationSeriesHeading seriesBrowseTitle"><button type="button" class="publicationSeriesTitleButton seriesBrowseTitleButton" id="globalPrintSeriesTitleButton" aria-controls="globalPrintSeriesPicker" aria-expanded="false">${esc(sr.title||'Reihe')} <span class="chev">▼</span></button></div><span class="overviewHeadSpacer" aria-hidden="true"></span><div class="publicationSeriesPicker hidden" id="globalPrintSeriesPicker">${picker}</div></div><div class="publicationSeriesBody">${cards}</div></div>`;
  }).join('')}</div>`:'<div class="small">Keine Printausgabe entspricht der aktuellen Auswahl.</div>';
+ const title=box.querySelector('#globalPrintSeriesTitleButton'),choices=box.querySelector('#globalPrintSeriesPicker');
+ if(title&&choices){
+  title.onclick=e=>{e.stopPropagation();const opening=choices.classList.contains('hidden');choices.classList.toggle('hidden');title.setAttribute('aria-expanded',opening?'true':'false')};
+  choices.onkeydown=e=>{if(e.key==='Escape'){choices.classList.add('hidden');title.setAttribute('aria-expanded','false');title.focus()}};
+ }
+ box.querySelectorAll('[data-global-print-series-pick]').forEach(button=>button.onclick=e=>{e.stopPropagation();window.globalPrintSeriesBrowseId=button.dataset.globalPrintSeriesPick;renderGlobalPublications();document.getElementById('globalPrintSeriesTitleButton')?.focus({preventScroll:true})});
  box.querySelectorAll('[data-global-publication]').forEach(x=>x.onclick=()=>openPublicationDetail(x.dataset.globalPublication,{readOnly:true}));hydratePublicationCovers(box);
 }
 function individualSearchQuery(){const panel=document.getElementById('individualOverviewSearchPanel'),input=document.getElementById('individualOverviewSearchInput');return panel&&input&&!panel.classList.contains('hidden')?normalizeSeriesSearch(input.value):''}
