@@ -1,5 +1,58 @@
 # Playboy Archiv -- Projektstatus
 
+Stand: 2027-01-01
+Referenz-Commit: `2256f978552159121aeacaac034d3668ee24d585`
+
+> Verbindliche Übergabedatei. Vor neuer Arbeit `AGENTS.md` lesen, Referenz mit `main` vergleichen und aktuelle Dateien abrufen. Vollständige Ersatzdateien liefern; Benutzer lädt selbst hoch. Nicht direkt pushen. APK ausschließlich als Update installieren, niemals deinstallieren.
+
+## Bestätigter Ausgangsstand: Build 623
+
+Die Artikel-Seitenanzeige ist auf main angekommen: www/index.html Git-Blob bfb00a567be346b75c8b78990faaf970f8aa2916, STATUS.md 9e4855698b36808fe7d43035e7d89a342939a83f. Seit Referenz b3cbaab nur diese beiden Dateien in zwei Upload-Commits verändert. Finaler vollständiger Build **623**, Lauf **53050374372**, einschließlich APK-Prüfung und Signierung erfolgreich; Artefakt **Playboy-Archiv-Build-623**. Aktuelle Benutzerscreenshots zeigen Seitenzahlen auch bei Artikeln mit Shooting. Reihenauswahl und Quellensuche waren zuvor ausdrücklich am S25 bestätigt.
+
+Lebendiges Archiv bleibt das Ziel. Automatische Foto-/Video-/3D-Körpermaßermittlung bleibt entfernt. Manuelle Profilwerte, Medien und Archivfunktionen bleiben erhalten.
+
+## Neue Korrektur vorbereitet: Cover direkt in einer Printausgabe hinzufügen
+
+Benutzer kann bei Voluptuous Vixens Feb/Mar 2009 kein Cover hinzufügen, während Girlfriends bereits ein Cover hat. Screenshots zeigen „Kein Cover“ in Verwaltung und Detailansicht. Im aktuellen Code gibt es dort nur Cover-Vollbild und ggf. „Cover lösen“, keinen direkten Dateiauswahlknopf. Der bestehende Weg über Medienverwaltung/Zuordnung ist weiterhin vorhanden. Ohne Zugriff auf den Gerätespeicher keine Behauptung über konkrete früher fehlgeschlagene Dateien oder persönliche Archivdaten.
+
+### Umsetzung in www/index.html
+
+- In der bearbeitbaren Ausgabedetailansicht neue Aktionen **„Cover hinzufügen“** bzw. **„Cover ändern“** und **„Cover über Android-Dateien auswählen“**. Normaler Bilddialog mit image/*; Android-Dateien-Alternative wie bei den vorhandenen Dateiaktionen ohne MIME-Vorfilter.
+- Die Auswahl ist fest an die Ausgabe gebunden, von der aus sie geöffnet wurde. Ein späterer Wechsel zu einer anderen Ausgabe kann das Bild nicht versehentlich dorthin umleiten. Abbrechen verändert nichts; paralleles Hochladen für dieselbe Ausgabe ist gesperrt.
+- Leere Dateien und Nicht-Bilder werden abgewiesen. Bild wird vor Speicherung auf Lesbarkeit geprüft. Falls Android keinen Dateityp bzw. application/octet-stream liefert, wird für bekannte Bildendungen ein Bildtyp gesetzt und anschließend ebenfalls dekodiert. Nicht lesbare/unterstützte Bilder ergeben einen sichtbaren Hinweis. Kein Zuschneiden, keine Generierung, keine Bildoptimierung; Originalbytes bleiben erhalten.
+- Das Bild wird als reguläres Archivmedium in der vorhandenen Medien-IndexedDB gespeichert. `publication.coverMediaId`, Publikationslinks und Medienlinks verweisen aufeinander. Damit laufen Bild und Metadaten über bestehende Vorschauen, Medienexporte und Archivfunktionen. Kein separater Base64-Speicher.
+- Beim Ersetzen bleibt das bisherige Bild im Archiv erhalten; nur die bisherige Coverbeziehung wird gelöst. Andere Ausgaben und ihre Cover werden nicht geändert. Bestehende Legacy-Coverblobs werden nicht automatisch entfernt.
+- Bei Dateilesefehler, Medien-Schreibfehler oder sofortiger Metadaten-Speicherablehnung bleibt die bisherige Zuordnung erhalten. Schon angelegte neue Medien/Blobs werden im Fehlerpfad aufgeräumt. Die bestehende asynchrone Metadaten-Speicherkette und deren Fehlermeldungen bleiben unverändert; keine neue globale Speicherarchitektur.
+- Nach Erfolg werden Verwaltung und Printübersicht aktualisiert. Ist noch dieselbe Ausgabedetailansicht offen, wird sie aktualisiert; bei zwischenzeitlich geschlossener/gewechselter Ansicht wird sie nicht wieder aufgezwungen. Schreibgeschützte Detailansichten haben keine neuen Uploadaktionen. Vorhandenes Cover-Vollbild, Cover lösen, Medienverwaltung-Zuordnung, PDF und Artikel bleiben erhalten.
+
+Nur **www/index.html** funktional geändert: neue Cover-Dateiauswahl/-Importhelfer sowie Aktionen/Zuordnung der geöffneten Ausgabedetailansicht. **STATUS.md** aktualisiert. Keine Änderung an nativen Dateien, Workflows, Signierung, Archivschema oder Datenbankversionen.
+
+### Verifikation und Grenzen
+
+- Beide Inline-JavaScript-Blöcke mit Node syntaxgeprüft.
+- Vollständige App in JSDOM mit fake IndexedDB und zwei synthetischen Ausgaben geprüft: neue Ausgabe ohne Cover, Girlfriends mit vorhandenem Bild. Normale Bildauswahl und Android-Dateien-Eingang, Abbrechen ohne Änderung, Bild mit fehlendem MIME, richtige Zielausgabe und gegenseitige Links, Laden über bestehenden Coverrenderer, Ersetzen unter Erhalt des alten Mediums und unverändertes anderes Cover getestet.
+- Schreibgeschützte Ansicht ohne Uploadaktionen, leere Datei, PDF statt Bild, simulierter Dekodierfehler, Medien-Schreibfehler und sofortige Metadaten-Speicherablehnung mit Rückrollen und Blob-Aufräumen getestet. Wechsel der geöffneten Ausgabe während der Dateiauswahl verändert nicht das Ziel und öffnet die alte Ansicht nicht erneut.
+- Neustart mit derselben fake IndexedDB: Cover-ID, Medienmetadaten und gespeicherte Bildbytes erhalten. Vollständiger State-Export enthält die neuen Medienreferenzen; bestehende Medienexportliste schließt alle type=media-Datensätze ein. Bisheriger Archiv-Rückbautest für Galerie/Fotos/Video und manuelle Werte erneut erfolgreich.
+- Bilddekodierung in der DOM-Prüfung simuliert; der tatsächliche Android-Dateiauswahldialog und reale WebView-Bilddekodierung sind NICHT lokal geprüft. JSDOM hat die bekannte CSS-Parsergrenze. Kein vollständiger lokaler Android-/Gradle-Build. Build 623 bestätigt nur die Ausgangsbasis, nicht diese vorbereitete Coveränderung.
+
+## Lieferung und nächster Schritt
+
+Zwei vollständige Ersatzdateien:
+1. **index.html** → **www**.
+2. **STATUS.md** → **Hauptverzeichnis**, zuletzt.
+
+Nach Benutzerupload beide Git-Blobs gegen die aktuelle Lieferung prüfen, main erneut abrufen und finalen vollständigen Build inklusive Signierung prüfen. Erst dann genaue neue APK-Nummer nennen. APK ausschließlich als Update installieren; keine Zwischenbuilds empfehlen.
+
+Handytest: Verwaltung → Print → Voluptuous Vixens → Ausgabe öffnen → **Cover hinzufügen** → Bild wählen. Falls nötig die Alternative **Cover über Android-Dateien auswählen** nutzen. Das Cover muss sofort in der Ausgabe/Verwaltung und nach App-Neustart erscheinen. Girlfriends-Cover muss unverändert bleiben. Coveränderung und Abbruch einer Dateiauswahl anschließend kurz prüfen. Bei weiterem Fehler die genaue sichtbare Meldung erfragen; nicht ohne Beleg Datenverlust oder einen Defekt der Originaldatei unterstellen.
+
+---
+
+## Historische Übergabe vor dem direkten Coverimport
+
+Die folgenden Stände werden zur Nachvollziehbarkeit bewahrt. Frühere Detailansichten ohne Cover-Hinzufügen-Knopf sind durch die oben beschriebene Ergänzung ersetzt. Historische Maßforschungspläne bleiben verworfen.
+
+# Playboy Archiv -- Projektstatus
+
 Stand: 2026-12-31
 Referenz-Commit: `b3cbaaba6ef13686b4778e1285f3994887a8bd3d`
 
