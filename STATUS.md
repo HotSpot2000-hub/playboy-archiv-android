@@ -1,6 +1,68 @@
 # Playboy Archiv -- Projektstatus
 
 Stand: 2027-01-01
+Referenz-Commit: `d552f09d50290c9af2d0b9d6d8d506172bf94832`
+
+> Verbindliche Übergabedatei. Vor neuer Arbeit `AGENTS.md` lesen, Referenz mit `main` vergleichen und aktuelle Dateien abrufen. Vollständige Ersatzdateien liefern; Benutzer lädt selbst hoch. Nicht direkt pushen. APK ausschließlich als Update installieren, niemals deinstallieren.
+
+## Bestätigter Ausgangsstand: Build 625
+
+Direktes Hinzufügen/Ändern von Printcovern ist auf main angekommen: www/index.html Git-Blob a2844532a89ef569293cb263e2e4781560e02bcf, STATUS.md 080f9944a54a6c3697cc1c4ff04b0b4b08525292. Seit Referenz 2256f97 nur diese beiden Dateien in zwei Upload-Commits verändert. Finaler vollständiger Build **625**, Lauf **53124839562**, einschließlich APK-Prüfung, Signierung und Upload erfolgreich. Benutzer hat das Hinzufügen des Covers ausdrücklich als funktionierend bestätigt. Reihenauswahl, Quellensuche und Artikel-Seitenanzeige bleiben ebenfalls im aktuellen Stand enthalten.
+
+Lebendiges Archiv bleibt das Ziel. Automatische Foto-/Video-/3D-Körpermaßermittlung bleibt entfernt. Manuelle Profilwerte, Medien und Archivfunktionen bleiben erhalten.
+
+## Neue Änderung vorbereitet: aufklappbare Archivzusammenfassung im Profil
+
+Benutzer wünscht anstelle des Erschließungsgrads eine nützliche Zusammenfassung der vorhandenen Modeldaten: Foto-/Video-/Shooting-/Printanzahl, Zusammenarbeiten mit Fotografen und Models samt Häufigkeit, Titel mit Zeitangaben, Rubriken sowie Printausgaben gruppiert nach Reihe mit Artikelseiten.
+
+### Darstellung
+
+- Bisherige Erschließungsgradkarte einschließlich zugehöriger Berechnung und ausschließlich dafür verwendeter Hilfsfunktionen/CSS entfernt.
+- An ihrer Stelle **„Archivzusammenfassung“**, zunächst zugeklappt. Natives zugängliches details/summary-Element, auf dem Handy antippbar und per Tastatur bedienbar. Öffnen bleibt beim Neurendern der Profilinhalte erhalten; keine zusätzliche Archivmetadaten-Speicherung dafür.
+- Aufgeklappt vier Zählungen: Fotos, Videos, Shootings, Printausgaben. Danach Zusammenarbeit mit Fotografen und Models („Name • n×“), nach Häufigkeit und Name sortiert. Eigenes Model wird nicht als Zusammenarbeitspartner aufgeführt.
+- Titel nach Klasse gruppiert (z. B. Cyber Girl, Special Editions Model), mit of the Week/Month/Year und gespeicherter Datums-/Zeitraumangabe. Exaktes ISO-Wochendatum wird als deutsches Datum angezeigt; Monats- und Jahrestitel behalten ihre vorhandene Genauigkeit. Fehlende Zeitangaben werden kenntlich gemacht, nicht erfunden.
+- Rubriken als Namensliste; Printausgaben nach Reihe gruppiert mit Ausgabenkennung/Zeitraum und den für dieses Model erfassten Artikelseiten. Mehrere Artikel derselben Ausgabe ergeben nur eine gezählte Printausgabe, eindeutige Seitenangaben werden gemeinsam aufgelistet. Coverbeteiligung ist separat als „Cover“ sichtbar, fehlende Artikelseiten werden kenntlich gemacht.
+- Leeres Profil zeigt Nullwerte und passende Leerhinweise. Die bisherige separate Karte „Bestätigte Fakten“ samt Korrektur/Zurückziehen bleibt unverändert erhalten.
+
+### Zähl- und Zuordnungsregeln
+
+- Grundlage ist das gesamte zugeordnete Archiv des gewählten Models, unabhängig von Filtern/aktuellem Archivtab. Berechnung erfolgt nur lesend aus vorhandenen Metadaten; keine Statistiken persistiert, kein Datenbank-/Schemawechsel und keine Änderung bestehender Model-/Archiv-/Faktendaten.
+- Shootings werden je archiviertem Shooting einmal gezählt, auch wenn dort noch keine Mediendateien liegen. Zusammenarbeiten ebenfalls je gemeinsamem Shooting, nicht pro Galerie, Datei, Video oder Artikel. Doppelte Model-/Fotografen-IDs innerhalb eines Shootings erhöhen die Häufigkeit nicht. Fotografen stammen aus Shootingcredits sowie expliziten Fotografencredits zugehöriger Werke; reine andere Rollen werden nicht mitgezählt. Nicht vorhandene Personen-/Modeldatensätze werden nicht als Namen erfunden.
+- Fotos/Videos zählen eindeutig zugeordnete Medienobjekte, keine leeren Galerie-/Video-Platzhalter und keine behaupteten Mengen aus Research/Fakten. Gleiche ID bzw. vorhandener gleicher Fingerprint wird über mehrere Verknüpfungen nur einmal berücksichtigt. Bild-/Videotyp nach MIME, bei unbekanntem Typ nach bekannter Dateiendung; PDFs werden nicht als Fotos gezählt. Das ist keine Prüfung, ob alle Binärdateien physisch noch vorhanden sind.
+- Berücksichtigt werden direkte Modelmedien, direkte Shootingmedien und zugeordnete Galerie-/Videomedien. Beidseitige bzw. nur inverse Links werden gelesen. Eigene Modelzuordnungen eines Werks und Ausschlüsse werden beachtet, sodass eine importierende Model-ID nicht allein Dateien aus einem ausdrücklich ausgeschlossenen Werk zurückzählt. Bei expliziter Covermodelzuordnung zählt das Covermedium ebenfalls als Foto; ein bloßer Artikel im Heft macht das Cover nicht zum Foto dieses Artikelmodels.
+- Für Printartikel haben explizite Artikelmodels Vorrang vor allen Models eines zugewiesenen Gruppenshootings. Ohne explizite Artikelmodels werden Shooting-/Werkzuordnungen verwendet. Ausgabe zählt über passenden Artikel, Covermodel oder direkte ältere Modelzuordnung; bloß andere Models in derselben Ausgabe begründen keine Zusammenarbeit oder zusätzliche Zuordnung.
+- Titel/Rubriken kommen aus realen Model-/Shooting-/Beitragsverknüpfungen sowie aktiven bestätigten Archivfakten. Verknüpfte Fakten und entsprechende Archivobjekte werden nicht doppelt gelistet. Identische ausreichend datierte Titel werden zusammengefasst; mehrere undatierte Vorgänge werden nicht ohne Beleg zu einem zusammengelegt. Zurückgezogene Archivfakten werden nicht verwendet. Namensgleiche Rubriken werden einmal mit der vorhandenen kanonischen Schreibweise gezeigt. Offene Research-Behauptungen und freie Biotexte werden nicht ausgewertet.
+
+Nur **www/index.html** funktional geändert: Ersatz der Coverage-UI/-Helfer durch neue lesende Zusammenfassung und deren CSS/Aufruf im Profilrenderer. **STATUS.md** aktualisiert. Keine Änderung an nativen Dateien, Workflows, Signierung, Archivschema oder bestehenden Speichersystemen.
+
+### Verifikation und Grenzen
+
+- Beide Inline-JavaScript-Blöcke mit Node syntaxgeprüft, keine verbleibenden Aufrufe/IDs der alten Erschließungsgradkarte.
+- Vollständige App in JSDOM mit fake IndexedDB und umfangreichem synthetischem Mehrmodelarchiv geprüft: mehrfach verknüpfte/gleiche Medien, Fingerprints, direkte und inverse Links, eigene Werkzuordnungen/Ausschlüsse, PDFs, direkt zugeordnete Dateien und Cover, leere Shootings, fremde Models. Erwartete Zählungen unabhängig hergeleitet und geprüft.
+- Zusammenarbeit je Shooting, keine Selbsteinträge, mehrere Fotografen/andere Rollen und keine Erhöhung durch weitere Galerie-/Artikelverknüpfungen geprüft. Titel über Shooting/Beitrag/bestätigten Fakt, Datumsdarstellung, Dubletten, getrennte undatierte Vorgänge und Zurückziehen geprüft.
+- Mehrere Artikel pro Ausgabe, individuelle Printseiten, Coverbeteiligung, explizite Artikelmodels trotz Gruppenshooting, Rubriken und bestätigte Rubriknamen geprüft. Übersichtfilter beeinflussen die Zusammenfassung nicht. Erneutes Rendern und Relationsänderung aktualisieren Werte; Daten vor/nach unverändert, Profilwechsel zeigt keine Inhalte des vorherigen Models. HTML-Sonderzeichen korrekt maskiert.
+- Neue Karte zunächst geschlossen, explizites Öffnen und Erhalt beim Rendern sowie Null-/Leerzustände geprüft. Bestehende Tests für Printreihenauswahl/Quellensuche, direkten Coverimport und normale Galerie-/Foto-/Videofunktionen weiterhin erfolgreich; keine Maßanalyse wieder eingeführt.
+- JSDOM hat die bekannte CSS-Parsergrenze. Kein echter Handy-Layouttest und kein vollständiger lokaler Android-/Gradle-Build. Build 625 bestätigt die Ausgangsbasis, nicht diese vorbereitete Zusammenfassung.
+
+## Lieferung und nächster Schritt
+
+Zwei vollständige Ersatzdateien:
+1. **index.html** → **www**.
+2. **STATUS.md** → **Hauptverzeichnis**, zuletzt.
+
+Nach Benutzerupload beide Git-Blobs gegen die aktuelle Lieferung prüfen, main erneut abrufen und finalen vollständigen Build inklusive Signierung prüfen. Erst dann genaue neue APK-Nummer nennen. APK ausschließlich als Update installieren; keine Zwischenbuilds empfehlen.
+
+Handytest: Profil öffnen → statt Erschließungsgrad muss „Archivzusammenfassung“ erscheinen → aufklappen. Ein Model mit bekannten gemeinsamen Shootings prüfen: eigene Modelperson darf nicht als Partner erscheinen, mehrere Artikel desselben Hefts nur eine Printausgabe ergeben, Artikelseiten müssen darunter stehen. Titel-/Rubriklisten und ein weiteres/noch leeres Profil vergleichen. Bei abweichenden erwarteten Zählungen zuerst konkrete Zuordnungen und oben dokumentierte Zählweise prüfen, keine Daten automatisch verändern.
+
+---
+
+## Historische Übergabe vor der Archivzusammenfassung
+
+Die folgenden Stände werden zur Nachvollziehbarkeit bewahrt. Frühere Erschließungsgradoberflächen/-berechnungen sind durch die oben beschriebene Zusammenfassung ersetzt. Historische Maßforschungspläne bleiben verworfen.
+
+# Playboy Archiv -- Projektstatus
+
+Stand: 2027-01-01
 Referenz-Commit: `2256f978552159121aeacaac034d3668ee24d585`
 
 > Verbindliche Übergabedatei. Vor neuer Arbeit `AGENTS.md` lesen, Referenz mit `main` vergleichen und aktuelle Dateien abrufen. Vollständige Ersatzdateien liefern; Benutzer lädt selbst hoch. Nicht direkt pushen. APK ausschließlich als Update installieren, niemals deinstallieren.
