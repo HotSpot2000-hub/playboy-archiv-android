@@ -1,6 +1,63 @@
 # Playboy Archiv -- Projektstatus
 
 Stand: 2027-01-01
+Referenz-Commit: `e1665892855e25e03ebb06d9c65858996b7d583a`
+
+> Verbindliche Übergabedatei. Vor neuer Arbeit `AGENTS.md` lesen, Referenz mit `main` vergleichen und aktuelle Dateien abrufen. Vollständige Ersatzdateien liefern; Benutzer lädt selbst hoch. Nicht direkt pushen. APK ausschließlich als Update installieren, niemals deinstallieren.
+
+## Bestätigter Ausgangsstand: Build 629
+
+Vorschaukarte, Weglassen leerer Zusammenfassungsbereiche und Erklärung am Ende sind auf main angekommen: www/index.html Git-Blob b56cdc0f85bd133d5c758b8b7b5982723fa26d50, STATUS.md c65503745aba76b9077e464282cddf7d35729ace. Seit Referenz a55992b nur diese beiden Dateien in zwei Upload-Commits verändert. Finaler vollständiger Build **629**, Lauf **53136696811**, einschließlich APK-Prüfung, Signierung und Upload erfolgreich. Benutzer arbeitet weiter im Archiv und wünscht die folgenden Verbesserungen anhand der Shootingverwaltung und Printartikelansicht.
+
+Lebendiges Archiv bleibt das Ziel. Automatische Foto-/Video-/3D-Körpermaßermittlung bleibt entfernt. Manuelle Profilwerte, Medien und Archivfunktionen bleiben erhalten.
+
+## Neue Änderung vorbereitet: Fotografen an Shootings und Zählerdarstellung
+
+Benutzerwunsch: Fotografen auf Shootingkarten wie bei Printartikeln anzeigen, überflüssigen „Prüfen“-Button entfernen, in der Archivzusammenfassung normales x statt Multiplikationszeichen verwenden und Rubrikanzahlen ergänzen.
+
+### Shootingkarten
+
+- Alle vier Shootingkarten-Vorlagen in der Verwaltung zeigen nun die im Shooting erfassten Fotografen mit Kamerasymbol und Namenszeile im Stil der Printartikel. Dazu gehören die normale Shootingliste und die vorhandenen Karten in älteren Direktzuordnungs-/Überführungsansichten. Doppelte Credits werden nicht mehrfach angezeigt, fremde Rollen und namenlose Datensätze nicht als Fotograf ausgegeben. Namen bleiben HTML-maskiert.
+- Die vier redundanten **„Prüfen“**-Buttons entfernt. Wichtig: Der normale Button war nicht nur Migration, sondern öffnete die regulären Shootingdetails. Daher bleiben die bestehenden Öffnungsaktionen auf Karteninhalt bzw. Vorschau samt Handlern erhalten. Shootingdetails sind per Antippen weiterhin erreichbar. Bearbeiten, Löschen, Videoaktionen und Medienöffnung bleiben erhalten.
+- Echte Überführungsfunktionen und „In Beitrag überführen“ NICHT entfernt. Keine Datenmigration gestartet, kein vorhandenes Shooting/Medium gelöscht oder umgehängt. Nur die überflüssigen zusätzlichen Öffnungsbuttons entfernt.
+
+### Archivzusammenfassung
+
+- Häufigkeiten bei Fotografen und gemeinsamen Models mit normalem **1x, 2x** statt 1×, 2×.
+- Zusätzlich positive Gesamtzahl **Rubriken** im Zählblock. Unter „Rubriken“ pro Rubrik die Zahl der zugeordneten Beiträge als „Rubrikname • 2x“.
+- Zählung pro Rubrik: tatsächliche zugeordnete Beiträge für das Model, jeweils einmal pro Beitrags-ID. Alte direkte Shootingzuordnungen werden zusätzlich nur gezählt, soweit dasselbe Shooting in dieser Rubrik noch nicht über einen Beitrag abgebildet ist. Zwei eigenständige Beiträge desselben Shootings sind zwei Beiträge; eine Galerie plus Video desselben Beitrags erhöht die Zahl nicht. Gleichnamige Rubriken/Fakten werden weiterhin zusammengefasst, dabei IDs per Set dedupliziert.
+- Nur bestätigter Rubrikname ohne konkret zugeordneten Beitrag/Shooting bleibt ohne erfundene Häufigkeit sichtbar. Keine automatische Annahme „1x“ und keine Summe aus nicht eindeutig zuordenbaren Faktenmengen. Der Gesamtzähler zählt bekannte unterschiedliche Rubriknamen.
+- Die Berechnung liefert zusätzlich reine UI-Daten `seriesEntries` mit Name/Zahl; die bisherige `series`-Namensliste bleibt erhalten. Alle übrigen Foto-/Video-/Shooting-/Print-/Zusammenarbeits-/Titelregeln unverändert. Vorschau/Mehr anzeigen, Weglassen von Null-/Leerbereichen und Erklärung am Ende bleiben erhalten.
+
+Nur **www/index.html** funktional geändert, **STATUS.md** aktualisiert. Keine Änderung an Profil-/Archivdaten, Quellen, Coverimport, Artikelanzeige, nativen Dateien, Workflows, Signierung, Archivschema oder Speichersystemen.
+
+### Verifikation und Grenzen
+
+- Beide Inline-JavaScript-Blöcke mit Node syntaxgeprüft; die vier redundant beschrifteten Prüfen-Buttons fehlen, die zugehörigen Öffnungsattribute/Handler der Karten bleiben erhalten.
+- Bestehenden vollständigen JSDOM-/fake-IndexedDB-Zusammenfassungstest erweitert. Bisherige Foto-/Video-/Shooting-/Print-/Titel-/Zusammenarbeitsfälle sowie Vorschau/Leerzustände weiter erfolgreich. Normales x und zusätzliche Rubrikzahl geprüft; konkrete Beiträge, alte Direktshootings und nur bestätigter Name ergeben die erwarteten Häufigkeiten.
+- Mischfall derselben Rubrik mit altem Shooting und bereits neuem Beitrag desselben Shootings zählt nicht doppelt. Mehrere echte Beiträge zählen getrennt, gleichnamige zusätzliche Verknüpfungen nicht mehrfach.
+- Shootingverwaltung mit doppeltem Fotografencredit und anderer Berufsrolle geöffnet: genau eine richtige Fotografenzeile. Bearbeiten/Löschen vorhanden, kein Prüfen-Button; Antippen der Karte öffnet weiterhin Shootingdetails mit Fotograf. Zustand vor/nach unverändert, keine Datenmutation durch Anzeigen/Öffnen.
+- JSDOM hat die bekannte CSS-Parsergrenze. Kein echter Handy-Layouttest und kein vollständiger lokaler Android-/Gradle-Build. Build 629 bestätigt die Ausgangsbasis, nicht diese vorbereitete Änderung.
+
+## Lieferung und nächster Schritt
+
+Zwei vollständige Ersatzdateien:
+1. **index.html** → **www**.
+2. **STATUS.md** → **Hauptverzeichnis**, zuletzt.
+
+Nach Benutzerupload beide Git-Blobs gegen die aktuelle Lieferung prüfen, main erneut abrufen und finalen vollständigen Build inklusive Signierung prüfen. Erst dann genaue neue APK-Nummer nennen. APK ausschließlich als Update installieren; keine Zwischenbuilds empfehlen.
+
+Handytest: Verwaltung → Shootings → Fotograf unter der Medienanzahl sichtbar, Prüfen entfernt, Bearbeiten/Löschen erreichbar. Karteninhalt antippen → normale Details müssen öffnen. Profilzusammenfassung öffnen → 1x/2x, Gesamtzahl der Rubriken und bekannte Beitragshäufigkeiten pro Rubrik prüfen. Bei abweichenden Rubrikzahlen konkrete Beitrags-/Altzuordnungen untersuchen; keine Archivdaten automatisch verändern.
+
+---
+
+## Historische Übergabe vor der Shooting-/Zähleranpassung
+
+Die folgenden Stände werden zur Nachvollziehbarkeit bewahrt. Frühere Prüfen-Buttons auf Shootingkarten, Multiplikationszeichen und reine Rubriknamen ohne konkrete Häufigkeit sind durch die oben beschriebene Darstellung ersetzt. Historische Maßforschungspläne bleiben verworfen.
+
+# Playboy Archiv -- Projektstatus
+
+Stand: 2027-01-01
 Referenz-Commit: `a55992b0818e635614ebc76aa4583b152fec91ab`
 
 > Verbindliche Übergabedatei. Vor neuer Arbeit `AGENTS.md` lesen, Referenz mit `main` vergleichen und aktuelle Dateien abrufen. Vollständige Ersatzdateien liefern; Benutzer lädt selbst hoch. Nicht direkt pushen. APK ausschließlich als Update installieren, niemals deinstallieren.
