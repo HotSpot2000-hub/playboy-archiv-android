@@ -1,6 +1,59 @@
 # Playboy Archiv -- Projektstatus
 
 Stand: 2027-01-01
+Referenz-Commit: `a55992b0818e635614ebc76aa4583b152fec91ab`
+
+> Verbindliche Übergabedatei. Vor neuer Arbeit `AGENTS.md` lesen, Referenz mit `main` vergleichen und aktuelle Dateien abrufen. Vollständige Ersatzdateien liefern; Benutzer lädt selbst hoch. Nicht direkt pushen. APK ausschließlich als Update installieren, niemals deinstallieren.
+
+## Bestätigter Ausgangsstand: Build 627
+
+Die Archivzusammenfassung ist auf main angekommen: www/index.html Git-Blob 4f1f8d29861ef623fa3151fe690d262d4ce1891c, STATUS.md 4b70ffb4781956ed7b75325b59a20a5309e08aec. Seit Referenz d552f09 nur diese beiden Dateien in zwei Upload-Commits verändert. Finaler vollständiger Build **627**, Lauf **53134190370**, einschließlich APK-Prüfung, Signierung und Upload erfolgreich. Benutzer hat die Zusammenfassung ausdrücklich als funktionierend bestätigt und wünscht die folgenden Darstellungsänderungen anhand zweier Screenshots.
+
+Lebendiges Archiv bleibt das Ziel. Automatische Foto-/Video-/3D-Körpermaßermittlung bleibt entfernt. Manuelle Profilwerte, Medien und Archivfunktionen bleiben erhalten.
+
+## Neue Darstellungsanpassung vorbereitet: Vorschau und nur belegte Einträge
+
+Benutzerwunsch:
+1. Archivzusammenfassung wie die Kurzbio bereits teilweise sichtbar, mit „Mehr anzeigen“.
+2. Angaben ohne Einträge vollständig weglassen, insbesondere Videos mit Nullwert und leere Titel-/Rubrikbereiche.
+3. Erklärung „Fotos und Videos zählen zugeordnete Mediendateien, Zusammenarbeiten je gemeinsamem Shooting.“ ganz ans Ende setzen.
+
+### Umsetzung in www/index.html
+
+- Bisheriges vollständig geschlossenes details/summary-Element durch eine Vorschaukarte mit denselben bestehenden Kopf-, Inhalts-, Verlaufs- und „Mehr anzeigen“-Klassen wie die Kurzbio ersetzt. Anfangs eingeschränkte Inhaltshöhe mit weichem Verlauf; Kopf bzw. „Mehr anzeigen“ öffnet den gesamten Inhalt. Der Kopf schließt wieder zur Vorschau. Buttons sind beschriftet und der Kopf pflegt aria-expanded/aria-controls.
+- Wiederholtes Rendern desselben Models erhält den offenen Zustand. Beim Wechsel zu einem anderen Model startet die Zusammenfassung wieder als Vorschau. Kein zusätzlicher Archiv-/Datenbankeintrag oder dauerhafter Zählzustand.
+- Nur positive Zählungen werden angezeigt. Leere Hauptbereiche und leere Untergruppen (Fotografen/Models) entfallen einschließlich Überschrift und bisheriger „Noch keine …“-Hinweise. Wenn ein Profil überhaupt keine zusammenfassbaren Einträge hat, wird die ganze Karte ausgeblendet. Ein Profil nur mit Titeln zeigt weiterhin seine Titel, ohne leeren Zählblock.
+- Die Erklärung zur Zählweise ist das letzte Element im gesamten Zusammenfassungsinhalt, nach allen vorhandenen Listen. Keine Erklärung mehr zwischen den Zählungen und Zusammenarbeiten.
+- Die Berechnungsfunktion `buildModelArchiveSummary` wurde gegenüber main bytegleich erhalten. Nur Präsentation/Öffnen/Schließen/CSS der Zusammenfassung geändert. Bestehende unbekannte Daten innerhalb echter Einträge (z. B. noch nicht erfasste Artikelseiten) werden nicht erfunden oder gelöscht.
+
+Nur **www/index.html** funktional geändert, **STATUS.md** aktualisiert. Keine Änderung an Zählregeln, Profil-/Archivdaten, Quellen, Coverimport, Artikelanzeige, nativen Dateien, Workflows, Signierung, Archivschema oder Speichersystemen.
+
+### Verifikation und Grenzen
+
+- Beide Inline-JavaScript-Blöcke mit Node syntaxgeprüft; Berechnungsfunktion direkt mit aktueller main-Basis verglichen und unverändert bestätigt.
+- Bestehenden vollständigen JSDOM-/fake-IndexedDB-Zusammenfassungstest an die gewünschte Darstellung angepasst: sämtliche bisherigen Zähl-/Zuordnungsfälle bleiben erfolgreich. Vorschauklassen wie Kurzbio, Mehr-anzeigen-/Kopftoggle, ARIA-Zustände, Erhalt bei gleichem Model und Rückkehr zur Vorschau bei Modelwechsel geprüft.
+- Profil nur mit Foto/Shooting/Fotograf: keine Video-/Print-Nullzeilen, keine leeren Titel-/Rubrik-/Model-Untergruppen. Reines Titelprofil ohne Zählblock sowie ganz leeres Profil ohne Karte geprüft. Erklärung jeweils genau einmal und als letztes Element. Keine Datenänderung durch Anzeigen/Öffnen/Schließen.
+- JSDOM hat die bekannte CSS-Parsergrenze. Das prüft DOM-Verhalten, nicht die tatsächliche optische Vorschau auf dem S25. Kein vollständiger lokaler Android-/Gradle-Build. Build 627 bestätigt die Ausgangsbasis, nicht diese vorbereitete Darstellungsanpassung.
+
+## Lieferung und nächster Schritt
+
+Zwei vollständige Ersatzdateien:
+1. **index.html** → **www**.
+2. **STATUS.md** → **Hauptverzeichnis**, zuletzt.
+
+Nach Benutzerupload beide Git-Blobs gegen die aktuelle Lieferung prüfen, main erneut abrufen und finalen vollständigen Build inklusive Signierung prüfen. Erst dann genaue neue APK-Nummer nennen. APK ausschließlich als Update installieren; keine Zwischenbuilds empfehlen.
+
+Handytest: Profil öffnen → Zusammenfassung muss bereits einen Ausschnitt mit Verlauf und „Mehr anzeigen“ zeigen. Vollständig öffnen und wieder schließen. Beispielprofil ohne Videos/Titel/Rubriken darf keine entsprechenden Null-/Leerbereiche zeigen. Erklärung muss erst nach dem letzten vorhandenen Abschnitt erscheinen. Zu anderem Model wechseln; Zahlen/Listen müssen korrekt bleiben und wieder in Vorschau starten.
+
+---
+
+## Historische Übergabe vor der Vorschauanpassung
+
+Die folgenden Stände werden zur Nachvollziehbarkeit bewahrt. Frühere vollständig zugeklappte Zusammenfassungen und Null-/Leerhinweise sind durch die oben beschriebene Darstellung ersetzt. Historische Maßforschungspläne bleiben verworfen.
+
+# Playboy Archiv -- Projektstatus
+
+Stand: 2027-01-01
 Referenz-Commit: `d552f09d50290c9af2d0b9d6d8d506172bf94832`
 
 > Verbindliche Übergabedatei. Vor neuer Arbeit `AGENTS.md` lesen, Referenz mit `main` vergleichen und aktuelle Dateien abrufen. Vollständige Ersatzdateien liefern; Benutzer lädt selbst hoch. Nicht direkt pushen. APK ausschließlich als Update installieren, niemals deinstallieren.
