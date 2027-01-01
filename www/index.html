@@ -2030,14 +2030,10 @@ body.archiveFilterOpen .bottom{display:none!important}
 .profileSourceSearchList button.active,.profileSourceSearchList button:focus-visible{background:#eee7f0;outline:2px solid #6b4771;outline-offset:-2px}
 .profileSourceSearchHint{margin-top:5px;line-height:1.4}
 
-.modelArchiveSummary>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer;list-style:none;min-height:44px}
-.modelArchiveSummary>summary::-webkit-details-marker{display:none}
-.modelArchiveSummary>summary h2{margin:0;font-size:18px;font-weight:750}
-.modelArchiveSummaryIcon{font-size:22px;flex:none}
-.modelArchiveSummary[open] .modelArchiveSummaryIcon{transform:rotate(180deg)}
+.modelArchiveSummaryContent{white-space:normal}
 .modelArchiveSummaryCounts{margin-top:12px}
 .modelArchiveSummaryCounts>div{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
-.modelArchiveSummaryNote{margin:10px 0;line-height:1.45}
+.modelArchiveSummaryNote{margin:16px 0 0;padding-top:12px;border-top:1px solid var(--line);line-height:1.45}
 .modelArchiveSummary section{margin-top:16px;padding-top:12px;border-top:1px solid var(--line)}
 .modelArchiveSummary h3{margin:0 0 8px;font-size:16px}
 .modelArchiveSummary h4{margin:10px 0 5px;font-size:14px}
@@ -2513,10 +2509,13 @@ body.archiveFilterOpen .bottom{display:none!important}
  <button type="button" class="profileFactsToggleHint" id="profileFactsMore">Mehr anzeigen</button>
 </div>
 
-<details class="card modelArchiveSummary" id="profileArchiveSummary">
- <summary><h2>Archivzusammenfassung</h2><span class="modelArchiveSummaryIcon" aria-hidden="true">⌄</span></summary>
- <div id="profileArchiveSummaryBody"></div>
-</details>
+<div class="card profileShortBioCard modelArchiveSummary closed hidden" id="profileArchiveSummary">
+ <button type="button" class="profileShortBioHead" id="profileArchiveSummaryToggle" aria-controls="profileArchiveSummaryBody" aria-expanded="false">
+  <strong>Archivzusammenfassung</strong><span class="profileShortBioIcon" aria-hidden="true">⌄</span>
+ </button>
+ <div class="profileShortBioContent modelArchiveSummaryContent" id="profileArchiveSummaryBody"></div>
+ <button type="button" class="profileShortBioToggleHint" id="profileArchiveSummaryMore">Mehr anzeigen</button>
+</div>
 
 <div class="profileArchiveCard">
  <div class="archiveMainNav profileArchiveNav">
@@ -5379,10 +5378,21 @@ function buildModelArchiveSummary(modelId){
   shootings:shoots.length,publications,photographers:collabs(photographers),models:collabs(partners),titles:titleEntries,
   series:[...seriesNames.values()].sort((a,b)=>a.localeCompare(b,'de'))};
 }
+function setModelArchiveSummaryExpanded(expanded){
+ const card=document.getElementById('profileArchiveSummary');if(!card)return;
+ card.classList.toggle('closed',!expanded);
+ document.getElementById('profileArchiveSummaryToggle').setAttribute('aria-expanded',String(expanded));
+}
 function renderModelArchiveSummary(modelId){
- const body=document.getElementById('profileArchiveSummaryBody');if(!body)return;
+ const card=document.getElementById('profileArchiveSummary'),body=document.getElementById('profileArchiveSummaryBody');if(!card||!body)return;
+ if(card.dataset.modelId!==modelId){card.dataset.modelId=modelId;setModelArchiveSummaryExpanded(false)}
+ document.getElementById('profileArchiveSummaryToggle').onclick=()=>setModelArchiveSummaryExpanded(card.classList.contains('closed'));
+ document.getElementById('profileArchiveSummaryMore').onclick=()=>setModelArchiveSummaryExpanded(true);
  const data=buildModelArchiveSummary(modelId);
- const list=(items,empty)=>items.length?`<ul class="modelArchiveSummaryList">${items.map(item=>`<li>${esc(item)}</li>`).join('')}</ul>`:`<div class="small">${esc(empty)}</div>`;
+ const counts=[['Fotos',data.photos],['Videos',data.videos],['Shootings',data.shootings],['Printausgaben',data.publications.length]].filter(([,count])=>count>0);
+ const hasContent=counts.length||data.photographers.length||data.models.length||data.titles.length||data.series.length||data.publications.length;
+ card.classList.toggle('hidden',!hasContent);if(!hasContent){body.innerHTML='';return}
+ const list=items=>`<ul class="modelArchiveSummaryList">${items.map(item=>`<li>${esc(item)}</li>`).join('')}</ul>`;
  const grouped=(items,group,render)=>{
   const groups=new Map();items.forEach(item=>{const key=group(item);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(item)});
   return [...groups].map(([name,rows])=>`<div class="modelArchiveSummaryGroup"><h4>${esc(name)}</h4><ul class="modelArchiveSummaryList">${rows.map(render).join('')}</ul></div>`).join('');
@@ -5391,12 +5401,12 @@ function renderModelArchiveSummary(modelId){
   const details=[p.cover?'Cover':'',p.pages.length?'Seiten '+p.pages.join('; '):'',p.missingPages||(!p.cover&&!p.pages.length)?'Seiten noch nicht erfasst':''].filter(Boolean);
   return `<li>${esc(p.issue)}${details.length?' • '+esc(details.join(' · ')):''}</li>`;
  });
- body.innerHTML=`<div class="modelArchiveSummaryCounts">${[['Fotos',data.photos],['Videos',data.videos],['Shootings',data.shootings],['Printausgaben',data.publications.length]].map(([label,count])=>`<div><span>${esc(label)}</span><strong>${count}</strong></div>`).join('')}</div>
- <p class="small modelArchiveSummaryNote">Fotos und Videos zählen zugeordnete Mediendateien, Zusammenarbeiten je gemeinsamem Shooting.</p>
- <section><h3>Zusammenarbeit mit</h3><h4>Fotografen</h4>${list(data.photographers.map(p=>`${p.name} • ${p.count}×`),'Noch keine Fotografen zugeordnet.')}<h4>Models</h4>${list(data.models.map(m=>`${m.name} • ${m.count}×`),'Noch keine gemeinsamen Shootings erfasst.')}</section>
- <section><h3>Titel</h3>${grouped(data.titles,t=>t.group,t=>`<li>${esc(t.label)} • ${esc(t.when)}</li>`)||'<div class="small">Noch keine Titel erfasst.</div>'}</section>
- <section><h3>Rubriken</h3>${list(data.series,'Noch keine Rubriken erfasst.')}</section>
- <section><h3>Printausgaben</h3>${publications||'<div class="small">Noch keine Printausgaben zugeordnet.</div>'}</section>`;
+ body.innerHTML=(counts.length?`<div class="modelArchiveSummaryCounts">${counts.map(([label,count])=>`<div><span>${esc(label)}</span><strong>${count}</strong></div>`).join('')}</div>`:'')+
+ (data.photographers.length||data.models.length?`<section><h3>Zusammenarbeit mit</h3>${data.photographers.length?`<h4>Fotografen</h4>${list(data.photographers.map(p=>`${p.name} • ${p.count}×`))}`:''}${data.models.length?`<h4>Models</h4>${list(data.models.map(m=>`${m.name} • ${m.count}×`))}`:''}</section>`:'')+
+ (data.titles.length?`<section><h3>Titel</h3>${grouped(data.titles,t=>t.group,t=>`<li>${esc(t.label)} • ${esc(t.when)}</li>`)}</section>`:'')+
+ (data.series.length?`<section><h3>Rubriken</h3>${list(data.series)}</section>`:'')+
+ (data.publications.length?`<section><h3>Printausgaben</h3>${publications}</section>`:'')+
+ '<p class="small modelArchiveSummaryNote">Fotos und Videos zählen zugeordnete Mediendateien, Zusammenarbeiten je gemeinsamem Shooting.</p>';
 }
 
 function renderProfileConfirmedFacts(modelId){
