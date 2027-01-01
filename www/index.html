@@ -9843,6 +9843,83 @@ async function clearPublicationMedia(id,role){
  openPublicationDetail(pub.id);
  toast(`${label} gelöst.`);
 }
+const publicationCoverUploads=new Set();
+function pickPublicationCoverFile(pubId,androidFiles=false){
+ if(publicationCoverUploads.has(pubId)){toast('Das Cover wird gerade gespeichert.');return}
+ if(!(state.archive||[]).some(a=>a.id===pubId&&a.type==='publication'))return;
+ document.querySelectorAll('input[data-publication-cover-upload]').forEach(input=>input.remove());
+ const input=document.createElement('input');input.type='file';input.hidden=true;input.dataset.publicationCoverUpload=pubId;
+ if(!androidFiles)input.accept='image/*';
+ input.oncancel=()=>input.remove();
+ input.onchange=()=>{const file=input.files?.[0];input.remove();if(file)importPublicationCoverFile(pubId,file)};
+ document.body.appendChild(input);input.click();
+}
+async function preparePublicationCoverFile(file){
+ if(!file?.size)throw new Error('Die ausgewählte Datei ist leer.');
+ let type=String(file.type||'').toLowerCase();
+ if(!type||type==='application/octet-stream'){
+  const extension=String(file.name||'').split('.').pop().toLowerCase();
+  type=({jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',gif:'image/gif',bmp:'image/bmp',avif:'image/avif'})[extension]||'';
+ }
+ if(!type.startsWith('image/'))throw new Error('Bitte eine Bilddatei als Cover auswählen (z. B. JPG, PNG oder WebP).');
+ const blob=new Blob([file],{type});
+ try{
+  if(typeof createImageBitmap==='function'){
+   const bitmap=await createImageBitmap(blob);
+   const valid=bitmap.width>0&&bitmap.height>0;bitmap.close?.();
+   if(!valid)throw new Error('empty image');
+  }else{
+   const url=URL.createObjectURL(blob);
+   try{await new Promise((resolve,reject)=>{const image=new Image();image.onload=()=>image.naturalWidth?resolve():reject(new Error('empty image'));image.onerror=reject;image.src=url})}finally{URL.revokeObjectURL(url)}
+  }
+ }catch(_){throw new Error('Das Bild konnte nicht gelesen werden. Bitte eine lesbare JPG-, PNG- oder WebP-Datei auswählen.')}
+ return blob;
+}
+function publicationCoverUploadStatus(pubId,busy,message=''){
+ const box=document.getElementById('publicationDetailContent');if(box?.dataset.publicationId!==pubId)return;
+ box.querySelectorAll('[data-pick-publication-cover]').forEach(button=>button.disabled=busy);
+ const status=box.querySelector('[data-publication-cover-upload-status]');if(status)status.textContent=message;
+}
+async function importPublicationCoverFile(pubId,file){
+ if(publicationCoverUploads.has(pubId))return false;
+ const pub=(state.archive||[]).find(a=>a.id===pubId&&a.type==='publication');if(!pub)return false;
+ publicationCoverUploads.add(pubId);publicationCoverUploadStatus(pubId,true,'Cover wird geprüft und gespeichert …');
+ let mediaId='',linked=false,previousCover,previousLinks,oldMedia,oldLinks;
+ try{
+  const blob=await preparePublicationCoverFile(file);
+  mediaId='COVER-'+(globalThis.crypto?.randomUUID?.()||`${Date.now()}-${Math.random().toString(36).slice(2)}`);
+  await putMedia(mediaId,blob);
+  if(!(state.archive||[]).includes(pub))throw new Error('Die Ausgabe ist nicht mehr im Archiv vorhanden.');
+  previousCover=pub.coverMediaId;previousLinks=pub.links;
+  oldMedia=(state.archive||[]).find(a=>a.id===previousCover&&a.type==='media');oldLinks=oldMedia?.links;
+  const media={id:mediaId,type:'media',title:'',date:'',note:'',links:[pub.id],credits:[],tags:[],fileName:file.name||'Cover',mimeType:blob.type,size:blob.size,lastModified:Number(file.lastModified)||0,at:new Date().toISOString()};
+  state.archive.push(media);
+  // Keep the previous image in the archive; remove only its cover relationship.
+  const removeOld=previousCover&&previousCover!==pub.pdfMediaId;
+  if(oldMedia&&removeOld)oldMedia.links=(oldMedia.links||[]).filter(id=>id!==pub.id);
+  pub.links=[...new Set((pub.links||[]).filter(id=>!removeOld||id!==previousCover).concat(mediaId))];
+  pub.coverMediaId=mediaId;linked=true;
+  if(!save())throw new Error('Die Coverzuordnung konnte nicht gespeichert werden.');
+ }catch(error){
+  if(linked){
+   state.archive=(state.archive||[]).filter(a=>a.id!==mediaId);
+   if(previousCover===undefined)delete pub.coverMediaId;else pub.coverMediaId=previousCover;
+   if(previousLinks===undefined)delete pub.links;else pub.links=previousLinks;
+   if(oldMedia){if(oldLinks===undefined)delete oldMedia.links;else oldMedia.links=oldLinks}
+  }
+  if(mediaId)try{await deleteMediaBlob(mediaId)}catch(cleanupError){console.error(cleanupError)}
+  publicationCoverUploads.delete(pubId);publicationCoverUploadStatus(pubId,false,error.message||'Cover konnte nicht gespeichert werden.');
+  toast(error.message||'Cover konnte nicht gespeichert werden.');return false;
+ }
+ publicationCoverUploads.delete(pubId);
+ const box=document.getElementById('publicationDetailContent');
+ const reopen=box?.dataset.publicationId===pubId&&!document.getElementById('publicationDetailPane').classList.contains('hidden')&&document.getElementById('overlay').classList.contains('open');
+ const readOnly=box?.dataset.readOnly==='true';
+ renderArchive();renderGlobalPublications();
+ if(reopen)openPublicationDetail(pubId,{readOnly});
+ toast('Cover der Ausgabe gespeichert.');return true;
+}
+
 function openPublicationDetail(id,options={}){
  rememberRecentArchive(id);
  const pub=(state.archive||[]).find(a=>a.id===id&&a.type==='publication');
@@ -9850,6 +9927,7 @@ function openPublicationDetail(id,options={}){
  const readOnly=!!options.readOnly;
  const mids=managementSelectedModelIds(); const series=linkedObjects(pub.id,'series').filter(s=>managementMatchesAllModels(s,mids));
  const box=document.getElementById('publicationDetailContent');
+ box.dataset.publicationId=id;box.dataset.readOnly=String(readOnly);
  const coverModels=publicationCoverModelNames(pub),coverPhotographers=publicationCoverPhotographerNames(pub);
  box.innerHTML=`<div class="publicationDetailSummary">
   <div class="publicationDetailAssets">
@@ -9859,6 +9937,7 @@ function openPublicationDetail(id,options={}){
     ${managementNamesStackHtml(coverPhotographers.map(name=>`📷 ${name}`),'','publicationDetailPhotographers')}
     <div class="publicationDetailActions">
     ${pub.pdfMediaId||pub.hasPdf?`<button class="btn" type="button" data-open-pdf="${pub.id}">📄 Scan / PDF öffnen</button>`:'<div class="small">Noch kein Scan / PDF hinterlegt.</div>'}
+    ${!readOnly?`<button class="btn" type="button" data-pick-publication-cover="${esc(pub.id)}"${publicationCoverUploads.has(pub.id)?' disabled':''}>${pub.coverMediaId?'Cover ändern':'Cover hinzufügen'}</button><button class="btn" type="button" data-pick-publication-cover="${esc(pub.id)}" data-cover-android-files${publicationCoverUploads.has(pub.id)?' disabled':''}>Cover über Android-Dateien auswählen</button><div class="small" data-publication-cover-upload-status role="status" aria-live="polite">${publicationCoverUploads.has(pub.id)?'Cover wird gespeichert …':''}</div>`:''}
     ${!readOnly&&pub.coverMediaId?`<button class="btn" type="button" data-clear-publication-cover="${pub.id}">Cover lösen</button>`:''}
     ${!readOnly&&(pub.pdfMediaId||pub.hasPdf)?`<button class="btn" type="button" data-clear-publication-pdf="${pub.id}">PDF lösen</button>`:''}
     </div>
@@ -9882,6 +9961,7 @@ function openPublicationDetail(id,options={}){
   const open=()=>openPublicationCoverFullscreen(x.dataset.openPublicationCover);
   x.onclick=open;x.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open()}};
  });
+ box.querySelectorAll('[data-pick-publication-cover]').forEach(button=>button.onclick=()=>pickPublicationCoverFile(button.dataset.pickPublicationCover,button.hasAttribute('data-cover-android-files')));
  box.querySelectorAll('[data-clear-publication-cover]').forEach(x=>x.onclick=()=>clearPublicationMedia(x.dataset.clearPublicationCover,'cover'));
  box.querySelectorAll('[data-clear-publication-pdf]').forEach(x=>x.onclick=()=>clearPublicationMedia(x.dataset.clearPublicationPdf,'pdf'));
  box.querySelectorAll('[data-add-publication-contribution]').forEach(x=>x.onclick=()=>openPublicationContribution(x.dataset.addPublicationContribution));
