@@ -5367,16 +5367,33 @@ function buildModelArchiveSummary(modelId){
  });
  const levels={'of the Week':0,'of the Month':1,'of the Year':2};
  titleEntries.sort((a,b)=>a.group.localeCompare(b.group,'de')||(levels[a.label]??3)-(levels[b.label]??3)||a.when.localeCompare(b.when,'de',{numeric:true}));
- const seriesNames=new Map();
- const addSeries=name=>{name=String(name||'').trim();const key=name.toLocaleLowerCase('de-DE');if(name&&!seriesNames.has(key))seriesNames.set(key,name)};
- of('series').filter(sr=>directModels(sr).includes(modelId)||related(sr,'shoot').some(sh=>shootIds.has(sh.id))||related(sr,'release').some(r=>releaseIds.has(r.id))).forEach(sr=>addSeries(sr.title));
+ const seriesRows=new Map();
+ const addSeries=name=>{
+  name=String(name||'').trim();if(!name)return null;
+  const key=name.toLocaleLowerCase('de-DE');
+  if(!seriesRows.has(key))seriesRows.set(key,{name,releases:new Set(),shoots:new Set(),represented:new Set()});
+  return seriesRows.get(key);
+ };
+ const addArchiveSeries=sr=>{
+  const row=addSeries(sr.title);if(!row)return;
+  const contributions=related(sr,'release').filter(r=>releaseIds.has(r.id));
+  contributions.forEach(r=>{
+   row.releases.add(r.id);
+   if(byId.get(r.printShootingId)?.type==='shoot')row.represented.add(r.printShootingId);
+   related(r,'shoot').forEach(sh=>row.represented.add(sh.id));
+   [...related(r,'gallery'),...related(r,'video')].forEach(work=>related(work,'shoot').forEach(sh=>row.represented.add(sh.id)));
+  });
+  related(sr,'shoot').filter(sh=>shootIds.has(sh.id)).forEach(sh=>row.shoots.add(sh.id));
+ };
+ of('series').filter(sr=>directModels(sr).includes(modelId)||related(sr,'shoot').some(sh=>shootIds.has(sh.id))||related(sr,'release').some(r=>releaseIds.has(r.id))).forEach(addArchiveSeries);
  facts.filter(f=>f.kind==='Rubrik').forEach(f=>{
   const linked=(f.linkedArchiveIds||[]).map(id=>byId.get(id)).filter(a=>a?.type==='series');
-  if(linked.length)linked.forEach(sr=>addSeries(sr.title));else addSeries(f.name);
+  if(linked.length)linked.forEach(addArchiveSeries);else addSeries(f.name);
  });
+ const seriesEntries=[...seriesRows.values()].map(row=>({name:row.name,count:row.releases.size+[...row.shoots].filter(id=>!row.represented.has(id)).length})).sort((a,b)=>a.name.localeCompare(b.name,'de'));
  return {photos:[...media.values()].filter(m=>kind(m)==='photo').length,videos:[...media.values()].filter(m=>kind(m)==='video').length,
   shootings:shoots.length,publications,photographers:collabs(photographers),models:collabs(partners),titles:titleEntries,
-  series:[...seriesNames.values()].sort((a,b)=>a.localeCompare(b,'de'))};
+  series:seriesEntries.map(row=>row.name),seriesEntries};
 }
 function setModelArchiveSummaryExpanded(expanded){
  const card=document.getElementById('profileArchiveSummary');if(!card)return;
@@ -5389,7 +5406,7 @@ function renderModelArchiveSummary(modelId){
  document.getElementById('profileArchiveSummaryToggle').onclick=()=>setModelArchiveSummaryExpanded(card.classList.contains('closed'));
  document.getElementById('profileArchiveSummaryMore').onclick=()=>setModelArchiveSummaryExpanded(true);
  const data=buildModelArchiveSummary(modelId);
- const counts=[['Fotos',data.photos],['Videos',data.videos],['Shootings',data.shootings],['Printausgaben',data.publications.length]].filter(([,count])=>count>0);
+ const counts=[['Fotos',data.photos],['Videos',data.videos],['Shootings',data.shootings],['Rubriken',data.series.length],['Printausgaben',data.publications.length]].filter(([,count])=>count>0);
  const hasContent=counts.length||data.photographers.length||data.models.length||data.titles.length||data.series.length||data.publications.length;
  card.classList.toggle('hidden',!hasContent);if(!hasContent){body.innerHTML='';return}
  const list=items=>`<ul class="modelArchiveSummaryList">${items.map(item=>`<li>${esc(item)}</li>`).join('')}</ul>`;
@@ -5402,9 +5419,9 @@ function renderModelArchiveSummary(modelId){
   return `<li>${esc(p.issue)}${details.length?' • '+esc(details.join(' · ')):''}</li>`;
  });
  body.innerHTML=(counts.length?`<div class="modelArchiveSummaryCounts">${counts.map(([label,count])=>`<div><span>${esc(label)}</span><strong>${count}</strong></div>`).join('')}</div>`:'')+
- (data.photographers.length||data.models.length?`<section><h3>Zusammenarbeit mit</h3>${data.photographers.length?`<h4>Fotografen</h4>${list(data.photographers.map(p=>`${p.name} • ${p.count}×`))}`:''}${data.models.length?`<h4>Models</h4>${list(data.models.map(m=>`${m.name} • ${m.count}×`))}`:''}</section>`:'')+
+ (data.photographers.length||data.models.length?`<section><h3>Zusammenarbeit mit</h3>${data.photographers.length?`<h4>Fotografen</h4>${list(data.photographers.map(p=>`${p.name} • ${p.count}x`))}`:''}${data.models.length?`<h4>Models</h4>${list(data.models.map(m=>`${m.name} • ${m.count}x`))}`:''}</section>`:'')+
  (data.titles.length?`<section><h3>Titel</h3>${grouped(data.titles,t=>t.group,t=>`<li>${esc(t.label)} • ${esc(t.when)}</li>`)}</section>`:'')+
- (data.series.length?`<section><h3>Rubriken</h3>${list(data.series)}</section>`:'')+
+ (data.series.length?`<section><h3>Rubriken</h3>${list(data.seriesEntries.map(row=>row.count?`${row.name} • ${row.count}x`:row.name))}</section>`:'')+
  (data.publications.length?`<section><h3>Printausgaben</h3>${publications}</section>`:'')+
  '<p class="small modelArchiveSummaryNote">Fotos und Videos zählen zugeordnete Mediendateien, Zusammenarbeiten je gemeinsamem Shooting.</p>';
 }
@@ -10936,6 +10953,10 @@ function personRoleIcon(role=''){
  if(r.includes('produktion'))return '🎬';
  return '●';
 }
+function managementShootingPhotographers(sh){
+ const names=[...new Set(sh.credits||[])].map(personById).filter(isPhotographerPerson).filter(p=>p.name).map(p=>`📷 ${p.name}`);
+ return managementNamesStackHtml(names,'','publicationArticlePhotographers');
+}
 function renderShootingPhotographers(ids=[]){
  const photographers=(ids||[]).map(personById).filter(isPhotographerPerson);
  if(!photographers.length)return '';
@@ -12316,7 +12337,7 @@ function renderArchive(options={}){
     const individualMigrationSection=individualShootings.length?`<div class="titleLegacyShootings"><div class="legacyMigrationHead"><div class="legacyMigrationLabel">Bisherige Individuals</div><span class="legacyMigrationBadge">${individualShootings.length} · Umstellung erforderlich</span></div><p class="legacyMigrationHelp">Diese Shootings besitzen noch freie Galerien oder Videos, aber noch keinen eigenständigen Beitrag. Hier wird nichts kopiert oder automatisch zusammengefasst.</p><div class="shootingGridStandalone managementShootingsList">${individualShootings.map(sh=>{
       const parts=shootingPreviewParts(sh);
       const display=managementShootingDisplayParts(sh);
-      return `<div class="shootingCardStandalone"><div class="shootingCover" data-open-individual-migration-shooting="${esc(sh.id)}" ${parts.cover?`data-shooting-cover="${esc(parts.cover.id)}"`:''}>${shootingCoverContent(sh)}</div><div class="shootingBody" data-open-individual-migration-shooting="${esc(sh.id)}"><b>${esc(display.title)}</b><div class="managementShootingModels">${esc(display.models)}</div><div class="managementShootingMediaCount">${countLabel(parts.photos.length,'Foto','Fotos')} · ${countLabel(parts.videos.length,'Video','Videos')}</div></div><div class="seriesCardActions"><button type="button" class="publicationCompactAction" data-open-individual-migration-shooting="${esc(sh.id)}">Prüfen</button><button type="button" class="publicationCompactAction" data-individual-migrate-shooting="${esc(sh.id)}">In Beitrag überführen</button></div></div>`;
+      return `<div class="shootingCardStandalone"><div class="shootingCover" data-open-individual-migration-shooting="${esc(sh.id)}" ${parts.cover?`data-shooting-cover="${esc(parts.cover.id)}"`:''}>${shootingCoverContent(sh)}</div><div class="shootingBody" data-open-individual-migration-shooting="${esc(sh.id)}"><b>${esc(display.title)}</b><div class="managementShootingModels">${esc(display.models)}</div><div class="managementShootingMediaCount">${countLabel(parts.photos.length,'Foto','Fotos')} · ${countLabel(parts.videos.length,'Video','Videos')}</div>${managementShootingPhotographers(sh)}</div><div class="seriesCardActions"><button type="button" class="publicationCompactAction" data-individual-migrate-shooting="${esc(sh.id)}">In Beitrag überführen</button></div></div>`;
     }).join('')}</div></div>`:'';
     const releaseSection=releaseCards||'<div class="seriesEmptyState small">Noch kein eigenständiger Beitrag vorhanden.</div>';
     const workSection=looseWorks.length?`<div class="small" style="font-weight:800;margin:10px 0 6px">Galerien / Videos ohne Beitrag · ${looseWorks.length}</div>${workCards}`:'';
@@ -12340,7 +12361,7 @@ function renderArchive(options={}){
       const parts=shootingPreviewParts(sh);
       const display=managementShootingDisplayParts(sh);
       const mid=managementMid&&shootingModelIds(sh).includes(managementMid)?managementMid:(shootingModelIds(sh)[0]||'');
-      return `<div class="shootingCardStandalone"><div class="shootingCover" data-open-model-series-shooting="${esc(sh.id)}" ${parts.cover?`data-shooting-cover="${esc(parts.cover.id)}"`:''}>${shootingCoverContent(sh)}</div><div class="shootingBody" data-open-model-series-shooting="${esc(sh.id)}"><b>${esc(display.title)}</b><div class="managementShootingModels">${esc(display.models)}</div><div class="managementShootingMediaCount">${countLabel(parts.photos.length,'Foto','Fotos')} · ${countLabel(parts.videos.length,'Video','Videos')}</div></div><div class="seriesCardActions"><button type="button" class="publicationCompactAction" data-open-model-series-shooting="${esc(sh.id)}">Prüfen</button><button type="button" class="publicationCompactAction" data-legacy-migrate-shooting="${esc(sh.id)}" data-legacy-context-type="series" data-legacy-context-id="${esc(selectedSeries.id)}">In Beitrag überführen</button></div></div>`;
+      return `<div class="shootingCardStandalone"><div class="shootingCover" data-open-model-series-shooting="${esc(sh.id)}" ${parts.cover?`data-shooting-cover="${esc(parts.cover.id)}"`:''}>${shootingCoverContent(sh)}</div><div class="shootingBody" data-open-model-series-shooting="${esc(sh.id)}"><b>${esc(display.title)}</b><div class="managementShootingModels">${esc(display.models)}</div><div class="managementShootingMediaCount">${countLabel(parts.photos.length,'Foto','Fotos')} · ${countLabel(parts.videos.length,'Video','Videos')}</div>${managementShootingPhotographers(sh)}</div><div class="seriesCardActions"><button type="button" class="publicationCompactAction" data-legacy-migrate-shooting="${esc(sh.id)}" data-legacy-context-type="series" data-legacy-context-id="${esc(selectedSeries.id)}">In Beitrag überführen</button></div></div>`;
     }).join('')}</div></div>`:'';
     box.innerHTML=`<div class="seriesBrowseCard"><div class="seriesBrowseCardHead"><span class="seriesBrowseIcon">▤</span><div class="seriesBrowseTitle"><button type="button" class="seriesBrowseTitleButton" id="managementSeriesTitleButton" aria-expanded="false">${esc(selectedSeries.title||'Rubrik ohne Titel')} <span class="chev">▼</span></button></div><div class="titleBrowseActions"><button type="button" class="publicationCompactAction" data-edit-management-series="${esc(selectedSeries.id)}">Bearbeiten</button><button type="button" class="titleDeleteX publicationCompactAction" data-delete-management-series="${esc(selectedSeries.id)}" aria-label="Rubrik löschen" title="Rubrik löschen">×</button></div><div class="seriesBrowsePicker hidden" id="managementSeriesPicker">${tabs}</div></div><div class="seriesBrowseCardBody"><div class="seriesAddContributionRow"><button type="button" class="publicationCompactAction" data-add-series-contribution="${esc(selectedSeries.id)}">＋ Beitrag hinzufügen</button></div>${releaseCards||'<div class="seriesEmptyState small">Noch kein Beitrag dieser Rubrik zugeordnet.</div>'}</div>${migrationHtml}</div>`;
    }
@@ -12356,12 +12377,12 @@ function renderArchive(options={}){
          </div>
          <div class="shootingBody" data-open-management-shooting="${sh.id}">
           <b class="managementShootingCardLabel">${esc(label)}</b>
-          <div class="managementShootingMediaCount">${countLabel(parts.photos.length,'Foto','Fotos')} · ${countLabel(parts.videos.length,'Video','Videos')}</div>
+          <div class="managementShootingMediaCount">${countLabel(parts.photos.length,'Foto','Fotos')} · ${countLabel(parts.videos.length,'Video','Videos')}</div>${managementShootingPhotographers(sh)}
           ${managementVideoFileButtons(parts.videos)}
          </div>
          <div class="seriesCardActions">
           ${archivePinHtml(sh.id)}
-          <button type="button" class="publicationCompactAction" data-open-management-shooting="${sh.id}">Prüfen</button>
+          
           <button type="button" class="publicationCompactAction" data-edit-archive="${sh.id}">Bearbeiten</button>
           <button type="button" class="deleteBtn publicationCompactAction" data-delete-archive="${sh.id}">Löschen</button>
          </div>
@@ -12398,7 +12419,7 @@ function renderArchive(options={}){
        const parts=shootingPreviewParts(sh);
        const display=managementShootingDisplayParts(sh);
        const mid=managementMid&&shootingModelIds(sh).includes(managementMid)?managementMid:(shootingModelIds(sh)[0]||'');
-       return `<div class="shootingCardStandalone"><div class="shootingCover" data-open-title-shooting="${esc(sh.id)}" data-model-id="${esc(mid)}" ${parts.cover?`data-shooting-cover="${esc(parts.cover.id)}"`:''}>${shootingCoverContent(sh)}</div><div class="shootingBody" data-open-title-shooting="${esc(sh.id)}" data-model-id="${esc(mid)}"><b>${esc(display.title)}</b><div class="managementShootingModels">${esc(display.models)}</div><div class="managementShootingMediaCount">${countLabel(parts.photos.length,'Foto','Fotos')} · ${countLabel(parts.videos.length,'Video','Videos')}</div></div><div class="seriesCardActions"><button type="button" class="publicationCompactAction" data-open-title-shooting="${esc(sh.id)}" data-model-id="${esc(mid)}">Prüfen</button><button type="button" class="publicationCompactAction" data-legacy-migrate-shooting="${esc(sh.id)}" data-legacy-context-type="title" data-legacy-context-id="${esc(t.id)}">In Beitrag überführen</button></div></div>`;
+       return `<div class="shootingCardStandalone"><div class="shootingCover" data-open-title-shooting="${esc(sh.id)}" data-model-id="${esc(mid)}" ${parts.cover?`data-shooting-cover="${esc(parts.cover.id)}"`:''}>${shootingCoverContent(sh)}</div><div class="shootingBody" data-open-title-shooting="${esc(sh.id)}" data-model-id="${esc(mid)}"><b>${esc(display.title)}</b><div class="managementShootingModels">${esc(display.models)}</div><div class="managementShootingMediaCount">${countLabel(parts.photos.length,'Foto','Fotos')} · ${countLabel(parts.videos.length,'Video','Videos')}</div>${managementShootingPhotographers(sh)}</div><div class="seriesCardActions"><button type="button" class="publicationCompactAction" data-legacy-migrate-shooting="${esc(sh.id)}" data-legacy-context-type="title" data-legacy-context-id="${esc(t.id)}">In Beitrag überführen</button></div></div>`;
      }).join('')}</div></div>`:'';
      return `<div class="titleBrowseCard"><div class="titleBrowseHead managementTitleHead"><button type="button" class="titleTrophy" data-edit-title="${esc(t.id)}" aria-label="Titel bearbeiten" title="Titel bearbeiten">🏆</button><div class="titleBrowseHeading"><div class="titleBrowseName">${esc(titleName)}</div><div class="titleBrowsePeriod">${esc(period)}</div></div><div class="titleBrowseActions"><button type="button" class="publicationCompactAction" data-edit-title="${esc(t.id)}">Bearbeiten</button><button type="button" class="titleDeleteX publicationCompactAction" data-delete-title="${esc(t.id)}" aria-label="Titel löschen" title="Titel löschen">×</button></div></div><div class="titleContributionArea managementTitleContributions"><div class="seriesAddContributionRow"><button type="button" class="publicationCompactAction" data-add-title-contribution="${esc(t.id)}">＋ Beitrag hinzufügen</button></div>${contributionHtml||'<div class="small">Noch kein Beitrag diesem Titel zugeordnet.</div>'}</div>${legacyHtml}</div>`;
    }).join('');
